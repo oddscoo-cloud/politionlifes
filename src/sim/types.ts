@@ -30,8 +30,7 @@ export interface HistoryEntry {
   readonly detail: string;
 }
 
-export interface GameState {
-  readonly version: 1;
+interface GameStateBase {
   readonly phase: Phase;
   readonly candidate: Candidate;
   readonly month: number;
@@ -41,6 +40,32 @@ export interface GameState {
   readonly history: readonly HistoryEntry[];
   readonly electionScore: number | null;
 }
+
+export interface GameStateV1 extends GameStateBase {
+  readonly version: 1;
+}
+
+export interface CauseEntry extends HistoryEntry {
+  readonly id: string;
+  readonly turn: number;
+  readonly kind: 'choice';
+  readonly cardId: string;
+  readonly answerId: string;
+  readonly actualDelta: Partial<Readonly<Record<StatId | GroupId, number>>>;
+}
+
+export interface GameStateV2 extends GameStateBase {
+  readonly version: 2;
+  readonly rulesVersion: 1;
+  readonly contentVersion: 1;
+  readonly seed: number;
+  readonly rngState: number;
+  readonly answerOffset: number;
+  readonly revision: number;
+  readonly causes: readonly CauseEntry[];
+}
+
+export type GameState = GameStateV1 | GameStateV2;
 
 export interface Choice {
   readonly id: string;

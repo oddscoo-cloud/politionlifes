@@ -1,6 +1,9 @@
 import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
 import { promiseOptions } from '../data/promises';
-import type { Candidate, Choice, GameState, GroupId, Phase, PledgeId, StatId } from './types';
+import type { Candidate, Choice, GameState, GameStateV2, GroupId, Phase, PledgeId, StatId } from './types';
+import { electionScore, electionWon } from './election';
+import { nextRandom } from './random';
+export { electionScore, electionThreshold, electionWon } from './election';
 
 const initialStats: Readonly<Record<StatId, number>> = {
   popularity: 48,
@@ -61,6 +64,15 @@ export function createGame(candidate: Candidate, pledgeIds: readonly PledgeId[])
   };
 }
 
+export function createGameV2(candidate: Candidate, pledgeIds: readonly PledgeId[], seed: number): GameStateV2 {
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    throw new InvalidGameActionError('Seed должен быть целым 32-битным числом без знака.');
+  }
+  const random = nextRandom(seed);
+  return { ...createGame(candidate, pledgeIds), version: 2, rulesVersion: 1, contentVersion: 1,
+    seed, rngState: random.state, answerOffset: Math.floor(random.value * 3), revision: 0, causes: [] };
+}
+
 export function currentScenario(state: GameState) {
   if (state.phase === 'campaign') return campaignScenarios[state.month];
   if (state.phase === 'presidency') return presidencyScenarios[state.month % presidencyScenarios.length];
@@ -71,11 +83,12 @@ export function beginTerm(state: GameState): GameState {
   if (state.phase !== 'election' || state.electionScore === null) {
     throw new InvalidGameActionError('Президентский срок начинается только после объявления результатов выборов.');
   }
-  if (state.electionScore < 50) {
+  if (!electionWon(state, state.electionScore)) {
     throw new InvalidGameActionError('Кандидат не получил достаточной поддержки для вступления в должность.');
   }
   return {
     ...state,
+    ...(state.version === 2 ? { revision: state.revision + 1 } : {}),
     phase: 'presidency',
     month: 0,
     history: [...state.history, {
@@ -105,7 +118,7 @@ export function applyChoice(state: GameState, choiceId: string): GameState {
   const promises = state.promises.map((promise) => ({
     ...promise,
     progress: state.phase === 'presidency' && promise.id === choice.promise
-      ? clamp(promise.progress + (choice.promiseProgress ?? 1), 0, 4)
+      ? clamp(promise.progress + (choice.promiseProgress ?? 1), 0, state.version === 1 ? 4 : 3)
       : promise.progress,
   }));
   const entry = {
@@ -115,17 +128,35 @@ export function applyChoice(state: GameState, choiceId: string): GameState {
     detail: choice.detail,
   };
   const history = [...state.history, entry];
+  const actualDelta: Partial<Record<StatId | GroupId, number>> = {};
+  for (const key of Object.keys(choice.changes) as StatId[]) {
+    if (stats[key] !== state.stats[key]) actualDelta[key] = stats[key] - state.stats[key];
+  }
+  for (const key of Object.keys(choice.groupChanges ?? {}) as GroupId[]) {
+    if (groups[key] !== state.groups[key]) actualDelta[key] = groups[key] - state.groups[key];
+  }
+  const random = state.version === 2 ? nextRandom(state.rngState) : null;
+  const v2 = state.version === 2 && random ? {
+    revision: state.revision + 1,
+    rngState: random.state,
+    answerOffset: Math.floor(random.value * 3),
+    causes: [...state.causes, {
+      ...entry, id: `choice-${state.revision + 1}`, turn: state.phase === 'campaign' ? state.month + 1 : state.month + 7,
+      kind: 'choice' as const, cardId: `${state.phase}-${state.month + 1}`, answerId: choice.id, actualDelta,
+    }],
+  } : {};
 
   if (state.phase === 'campaign') {
     const nextMonth = state.month + 1;
     if (nextMonth < campaignScenarios.length) {
-      return { ...state, month: nextMonth, stats, groups, promises, history };
+      return { ...state, ...v2, month: nextMonth, stats, groups, promises, history };
     }
 
     const score = electionScore(stats, groups);
-    const won = score >= 50;
+    const won = electionWon(state, score);
     return {
       ...state,
+      ...v2,
       phase: won ? 'election' : 'defeated',
       month: campaignScenarios.length,
       stats,
@@ -143,7 +174,7 @@ export function applyChoice(state: GameState, choiceId: string): GameState {
   }
 
   const nextMonth = state.month + 1;
-  if (nextMonth < 48) return { ...state, month: nextMonth, stats, groups, promises, history };
+  if (nextMonth < 48) return { ...state, ...v2, month: nextMonth, stats, groups, promises, history };
 
   const phase: Phase = 'finished';
   const fulfilled = promises.filter(({ progress }) => progress >= 3).length;
@@ -152,6 +183,7 @@ export function applyChoice(state: GameState, choiceId: string): GameState {
     : `Срок завершён. Полностью выполнено обещаний: ${fulfilled} из ${promises.length}. Итоги различаются для разных групп и регионов.`;
   return {
     ...state,
+    ...v2,
     phase,
     month: 48,
     stats,
@@ -161,14 +193,9 @@ export function applyChoice(state: GameState, choiceId: string): GameState {
   };
 }
 
-export function electionScore(
-  stats: Readonly<Record<StatId, number>>,
-  groups: Readonly<Record<GroupId, number>>,
-): number {
-  const groupValues = Object.values(groups);
-  const groupAverage = groupValues.reduce((sum, value) => sum + value, 0) / groupValues.length;
-  return Math.round((stats.popularity * 0.4 + stats.trust * 0.2
-    + stats.institutions * 0.1 + groupAverage * 0.3) * 10) / 10;
+export function applyChoiceCommand(state: GameStateV2, expectedRevision: number, choiceId: string): GameStateV2 {
+  if (state.revision !== expectedRevision || !choiceById(state, choiceId)) return state;
+  return applyChoice(state, choiceId) as GameStateV2;
 }
 
 export function phaseLabel(phase: Phase): string {
