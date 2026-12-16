@@ -1,6 +1,6 @@
-import { beginTerm, applyChoice, createGame } from './sim/game';
+import { beginTerm, applyChoice, applyChoiceCommand, createGameV2 } from './sim/game';
 import type { GameState } from './sim/types';
-import { clearSave, readSave, writeSave } from './storage/save';
+import { clearSave, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
 import {
   candidateScreen,
@@ -16,6 +16,7 @@ const root = findApplicationRoot();
 initializeTheme();
 
 let state: GameState | null = null;
+let saves: GameState[] = [];
 let screen: 'home' | 'candidate' | 'game' = 'home';
 
 function render(): void {
@@ -26,20 +27,22 @@ function render(): void {
         render();
       },
       (candidate, pledges) => {
-        const next = createGame(candidate, pledges);
+        const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+        const next = createGameV2(candidate, pledges, seed);
         saveAndOpen(next);
       },
     ));
     return;
   }
   if (!state || screen === 'home') {
-    root.replaceChildren(homeScreen(state, {
+    root.replaceChildren(homeScreen(saves, {
       start: () => {
-        if (state && !window.confirm('Новая кампания заменит текущее сохранение. Продолжить?')) return;
+        if (saves.some((save) => save.version === 2) && !window.confirm('Новая кампания заменит сохранение V2. Сохранение V1 останется. Продолжить?')) return;
         screen = 'candidate';
         render();
       },
-      continueGame: () => {
+      continueGame: (version) => {
+        state = saves.find((save) => save.version === version) ?? null;
         screen = 'game';
         render();
       },
@@ -52,7 +55,8 @@ function render(): void {
     root.replaceChildren(dashboardScreen(
       current,
       (choiceId) => {
-        const next = applyChoice(current, choiceId);
+        if (state !== current) return;
+        const next = current.version === 2 ? applyChoiceCommand(current, current.revision, choiceId) : applyChoice(current, choiceId);
         saveAndOpen(next);
       },
       () => {
@@ -62,11 +66,13 @@ function render(): void {
     ));
   } else if (current.phase === 'election') {
     root.replaceChildren(electionScreen(current, () => {
+      if (state !== current) return;
       const next = beginTerm(current);
       saveAndOpen(next);
     }));
   } else {
     root.replaceChildren(endingScreen(current, () => {
+      if (saves.some((save) => save.version === 2) && !window.confirm('Новая кампания заменит сохранение V2. Сохранение V1 останется. Продолжить?')) return;
       state = null;
       screen = 'candidate';
       render();
@@ -75,14 +81,15 @@ function render(): void {
 }
 
 function saveAndOpen(next: GameState): void {
+  state = next;
   try {
     writeSave(next);
-    state = next;
+    saves = [...saves.filter((save) => save.version !== next.version), next];
     screen = 'game';
     render();
   } catch (error) {
     showError(
-      `Не удалось сохранить ход. Предыдущее сохранение не изменено. ${messageOf(error)}`,
+      `Не удалось подтвердить сохранение. Ход остался в памяти; повторите запись без повторного применения. ${messageOf(error)}`,
       () => saveAndOpen(next),
     );
   }
@@ -94,7 +101,7 @@ function showError(message: string, retry: () => void): void {
     retry,
     () => {
       try {
-        clearSave();
+        if (state) clearSave(window.localStorage, state.version);
         state = null;
         screen = 'candidate';
         render();
@@ -117,10 +124,23 @@ function findApplicationRoot(): HTMLElement {
 
 function initialLoad(): void {
   try {
-    state = readSave();
+    const old = readSave(window.localStorage, 1);
+    const current = readSave(window.localStorage, 2);
+    saves = [old, current].filter((save): save is GameState => save !== null);
+    state = null;
     render();
   } catch (error) {
-    showError(`Сохранение не удалось прочитать. ${messageOf(error)}`, initialLoad);
+    let hasBackup = false;
+    try { hasBackup = readBackup() !== null; } catch { /* Повреждённую копию нельзя восстанавливать. */ }
+    root.replaceChildren(errorScreen(`Сохранение не удалось прочитать. ${messageOf(error)}`, initialLoad, undefined,
+      hasBackup ? () => {
+        try {
+          restoreBackup();
+          initialLoad();
+        } catch (restoreError) {
+          root.replaceChildren(errorScreen(`Не удалось восстановить резерв. ${messageOf(restoreError)}`, initialLoad));
+        }
+      } : undefined));
   }
 }
 

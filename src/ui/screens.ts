@@ -1,5 +1,5 @@
 import { promiseOptions } from '../data/promises';
-import { choiceById, currentScenario, phaseLabel } from '../sim/game';
+import { choiceById, currentScenario, electionScore, electionThreshold, electionWon, phaseLabel } from '../sim/game';
 import type { GameState, GroupId, PledgeId, StatId } from '../sim/types';
 import { actionButton, el } from './dom';
 
@@ -34,10 +34,10 @@ const effectsLabels: Readonly<Record<StatId, string>> = {
 
 interface HomeActions {
   readonly start: () => void;
-  readonly continueGame: () => void;
+  readonly continueGame: (version: 1 | 2) => void;
 }
 
-export function homeScreen(saved: GameState | null, actions: HomeActions): HTMLElement {
+export function homeScreen(saved: readonly GameState[], actions: HomeActions): HTMLElement {
   const page = el('section', 'landing page-shell');
   const intro = el('div', 'landing-copy');
   intro.append(
@@ -46,9 +46,9 @@ export function homeScreen(saved: GameState | null, actions: HomeActions): HTMLE
     el('p', 'lede', 'Одна кампания. Один срок. Принимайте решения, находите компромиссы и наблюдайте, как последствия меняют жизни людей.'),
   );
   const buttons = el('div', 'button-row');
-  buttons.append(actionButton(saved ? 'Начать новую кампанию' : 'Начать кампанию', actions.start, 'button button-primary'));
-  if (saved) {
-    buttons.append(actionButton(`Продолжить · ${saved.candidate.name}`, actions.continueGame, 'button button-secondary'));
+  buttons.append(actionButton(saved.length ? 'Начать новую кампанию V2' : 'Начать кампанию V2', actions.start, 'button button-primary'));
+  for (const game of saved) {
+    buttons.append(actionButton(`Продолжить V${game.version} · ${game.candidate.name}`, () => actions.continueGame(game.version), 'button button-secondary'));
   }
   intro.append(buttons);
 
@@ -188,6 +188,7 @@ export function dashboardScreen(
   const titleGroup = el('div', '');
   titleGroup.append(el('p', 'eyebrow', `${phaseLabel(state.phase)} · ${date}`),
     el('h1', '', `${state.candidate.name} · ${state.candidate.background}`));
+  if (campaign) titleGroup.append(el('p', 'helper', `Число поддержки: ${electionScore(state.stats, state.groups)} · порог победы: ${electionThreshold(state)}`));
   const progress = el('div', 'phase-progress');
   progress.setAttribute('role', 'progressbar');
   progress.setAttribute('aria-label', campaign ? 'Ход кампании' : 'Ход президентского срока');
@@ -234,10 +235,12 @@ export function dashboardScreen(
       el('p', 'choice-prompt', 'Как поступить? Решение вступит в силу после нажатия.'),
     );
     const choices = el('div', 'choice-list');
-    for (const choice of scenario.choices) {
+    const offset = state.version === 2 ? state.answerOffset % scenario.choices.length : 0;
+    const orderedChoices = [...scenario.choices.slice(offset), ...scenario.choices.slice(0, offset)];
+    for (const [index, choice] of orderedChoices.entries()) {
       const button = actionButton('', () => onChoose(choice.id), 'choice-card');
       button.append(
-        el('span', 'choice-index', String(scenario.choices.indexOf(choice) + 1).padStart(2, '0')),
+        el('span', 'choice-index', String(index + 1).padStart(2, '0')),
         el('span', 'choice-copy',
           el('strong', '', choice.title),
           el('span', '', choice.detail),
@@ -291,6 +294,10 @@ export function dashboardScreen(
   for (const entry of recent) {
     const item = el('article', 'journal-entry');
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
+    if (state.version === 2) {
+      const cause = state.causes.find((item) => item.date === entry.date && item.title === entry.title);
+      if (cause) item.append(el('small', '', formatDelta(cause.actualDelta)));
+    }
     journal.append(item);
   }
   rail.append(groups, promises, journal);
@@ -301,7 +308,7 @@ export function dashboardScreen(
 
 export function electionScreen(state: GameState, onContinue: () => void): HTMLElement {
   const score = state.electionScore ?? 0;
-  const won = score >= 50;
+  const won = electionWon(state, score);
   const page = el('section', 'page-shell result-page');
   const card = el('article', won ? 'result-card result-win' : 'result-card result-loss');
   card.append(
@@ -313,7 +320,7 @@ export function electionScreen(state: GameState, onContinue: () => void): HTMLEl
       : 'Поддержки оказалось недостаточно. Хроника показывает, какие решения повлияли на результат.'),
   );
   const scoreLine = el('div', 'score-line');
-  scoreLine.append(el('span', '', 'Индекс поддержки'), el('strong', '', `${score} / 100`));
+  scoreLine.append(el('span', '', `Число поддержки · порог ${electionThreshold(state)}`), el('strong', '', `${score} / 100`));
   const scoreBar = el('div', 'meter score-meter');
   const scoreFill = el('span');
   scoreFill.style.width = `${score}%`;
@@ -337,6 +344,8 @@ export function endingScreen(state: GameState, onNewGame: () => void): HTMLEleme
       ? `${state.candidate.name} не получил мандат. Вот что запомнила страна.`
       : 'Нет единого балла за президентство: у разных людей остались разные воспоминания.'),
   );
+  if (defeated && state.electionScore !== null) heading.append(el('p', 'helper',
+    `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`));
   const summary = el('div', 'ending-grid');
   const stats = el('section', 'rail-card');
   stats.append(el('p', 'eyebrow', 'СОСТОЯНИЕ СТРАНЫ'), el('h2', '', 'Показатели'));
@@ -360,24 +369,29 @@ export function endingScreen(state: GameState, onNewGame: () => void): HTMLEleme
   for (const entry of [...state.history].reverse()) {
     const item = el('article', 'journal-entry');
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
+    if (state.version === 2) {
+      const cause = state.causes.find((item) => item.date === entry.date && item.title === entry.title);
+      if (cause) item.append(el('small', '', formatDelta(cause.actualDelta)));
+    }
     timeline.append(item);
   }
   page.append(heading, summary, timeline, actionButton('Новая кампания', onNewGame, 'button button-primary'));
   return page;
 }
 
-export function errorScreen(message: string, onRetry: () => void, onReset: () => void): HTMLElement {
+export function errorScreen(message: string, onRetry: () => void, onReset?: () => void, onRestore?: () => void): HTMLElement {
   const page = el('section', 'page-shell error-page');
   const card = el('article', 'result-card result-loss');
   card.append(
     el('p', 'eyebrow', 'СОХРАНЕНИЕ НЕДОСТУПНО'),
     el('h1', '', 'Не удалось продолжить игру'),
     el('p', 'lede', message),
-    el('p', 'helper', 'Можно повторить действие или начать заново. Сброс удалит сохранение в этом браузере.'),
-    el('div', 'button-row',
-      actionButton('Повторить', onRetry, 'button button-secondary'),
-      actionButton('Удалить сохранение и начать', onReset, 'button button-primary')),
+    el('p', 'helper', 'Повторите действие или восстановите резервную копию, если она доступна.'),
   );
+  const buttons = el('div', 'button-row', actionButton('Повторить', onRetry, 'button button-secondary'));
+  if (onRestore) buttons.append(actionButton('Восстановить резерв V2', onRestore, 'button button-secondary'));
+  if (onReset) buttons.append(actionButton('Удалить сохранение и начать', onReset, 'button button-primary'));
+  card.append(buttons);
   page.append(card);
   return page;
 }
@@ -403,4 +417,10 @@ function promiseStatus(progress: number): string {
   if (progress >= 3) return 'Выполнено';
   if (progress > 0) return 'В работе';
   return 'Не начато';
+}
+
+function formatDelta(delta: Partial<Readonly<Record<StatId | GroupId, number>>>): string {
+  const labels: Record<string, string> = { ...effectsLabels, ...Object.fromEntries(groupDetails.map(({ id, title }) => [id, title])) };
+  const changes = Object.entries(delta).map(([id, value]) => `${labels[id]} ${value! > 0 ? '+' : ''}${value}`);
+  return changes.length ? `Фактические изменения: ${changes.join(', ')}` : 'Показатели не изменились.';
 }
