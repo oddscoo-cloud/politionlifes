@@ -1,4 +1,4 @@
-import { beginTerm, applyChoice, applyChoiceCommand, createGameV2 } from './sim/game';
+import { beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
 import { clearSave, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
@@ -17,6 +17,8 @@ initializeTheme();
 
 let state: GameState | null = null;
 let saves: GameState[] = [];
+let slotErrors: Partial<Record<1 | 2, string>> = {};
+let backupAvailable = false;
 let screen: 'home' | 'candidate' | 'game' = 'home';
 
 function render(): void {
@@ -26,9 +28,9 @@ function render(): void {
         screen = 'home';
         render();
       },
-      (candidate, pledges) => {
+      (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-        const next = createGameV2(candidate, pledges, seed);
+        const next = createGameV2(candidate, pledges, seed, countryId);
         saveAndOpen(next);
       },
     ));
@@ -37,6 +39,10 @@ function render(): void {
   if (!state || screen === 'home') {
     root.replaceChildren(homeScreen(saves, {
       start: () => {
+        if (slotErrors[2]) {
+          window.alert('Слот V2 недоступен. Сначала восстановите или сохраните его данные.');
+          return;
+        }
         if (saves.some((save) => save.version === 2) && !window.confirm('Новая кампания заменит сохранение V2. Сохранение V1 останется. Продолжить?')) return;
         screen = 'candidate';
         render();
@@ -46,7 +52,9 @@ function render(): void {
         screen = 'game';
         render();
       },
-    }));
+      retrySaves: initialLoad,
+      ...(backupAvailable && slotErrors[2] ? { restoreV2: restoreV2 } : {}),
+    }, Object.entries(slotErrors).map(([version, message]) => `Слот V${version} недоступен: ${message}`)));
     return;
   }
 
@@ -56,7 +64,10 @@ function render(): void {
       current,
       (choiceId) => {
         if (state !== current) return;
-        const next = current.version === 2 ? applyChoiceCommand(current, current.revision, choiceId) : applyChoice(current, choiceId);
+        const next = current.version === 2
+          ? dispatchCommand(current, { kind: 'choose', expectedRevision: current.revision, cardId: current.activeCardId ?? '', answerId: choiceId })
+          : applyChoice(current, choiceId);
+        if (next === current) return;
         saveAndOpen(next);
       },
       () => {
@@ -67,11 +78,18 @@ function render(): void {
   } else if (current.phase === 'election') {
     root.replaceChildren(electionScreen(current, () => {
       if (state !== current) return;
-      const next = beginTerm(current);
+      const next = current.version === 2
+        ? dispatchCommand(current, { kind: 'beginTerm', expectedRevision: current.revision })
+        : beginTerm(current);
+      if (next === current) return;
       saveAndOpen(next);
     }));
   } else {
     root.replaceChildren(endingScreen(current, () => {
+      if (slotErrors[2]) {
+        window.alert('Слот V2 недоступен. Сначала восстановите или сохраните его данные.');
+        return;
+      }
       if (saves.some((save) => save.version === 2) && !window.confirm('Новая кампания заменит сохранение V2. Сохранение V1 останется. Продолжить?')) return;
       state = null;
       screen = 'candidate';
@@ -123,24 +141,29 @@ function findApplicationRoot(): HTMLElement {
 }
 
 function initialLoad(): void {
+  saves = [];
+  slotErrors = {};
+  for (const version of [1, 2] as const) {
+    try {
+      const saved = readSave(window.localStorage, version);
+      if (saved) saves.push(saved);
+    } catch (error) {
+      slotErrors[version] = messageOf(error);
+    }
+  }
+  try { backupAvailable = readBackup() !== null; } catch { backupAvailable = false; }
+  state = null;
+  screen = 'home';
+  render();
+}
+
+function restoreV2(): void {
   try {
-    const old = readSave(window.localStorage, 1);
-    const current = readSave(window.localStorage, 2);
-    saves = [old, current].filter((save): save is GameState => save !== null);
-    state = null;
-    render();
+    restoreBackup();
+    initialLoad();
   } catch (error) {
-    let hasBackup = false;
-    try { hasBackup = readBackup() !== null; } catch { /* Повреждённую копию нельзя восстанавливать. */ }
-    root.replaceChildren(errorScreen(`Сохранение не удалось прочитать. ${messageOf(error)}`, initialLoad, undefined,
-      hasBackup ? () => {
-        try {
-          restoreBackup();
-          initialLoad();
-        } catch (restoreError) {
-          root.replaceChildren(errorScreen(`Не удалось восстановить резерв. ${messageOf(restoreError)}`, initialLoad));
-        }
-      } : undefined));
+    slotErrors[2] = messageOf(error);
+    render();
   }
 }
 

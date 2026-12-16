@@ -1,7 +1,11 @@
 import { promiseOptions } from '../data/promises';
 import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
 import { electionScore, electionWon } from '../sim/election';
-import type { GameState, GroupId, Phase, PromiseRecord, PledgeId, StatId } from '../sim/types';
+import { turnNumber } from '../sim/agenda';
+import { validateFollow } from '../sim/events';
+import { nextRandom } from '../sim/random';
+import { eventCatalog } from '../data/events/catalog';
+import type { GameState, GameStateV2, GroupId, JournalEntry, Phase, PromiseRecord, PledgeId, StatId } from '../sim/types';
 
 const saveKey = 'beyond-president-save';
 const saveKeyV2 = 'beyond-president-save-v2';
@@ -45,7 +49,8 @@ export function restoreBackup(storage: SaveStorage = window.localStorage): GameS
   if (current !== null) {
     let value: unknown;
     try { value = JSON.parse(current); } catch { value = null; }
-    if (isRecord(value) && value.version !== 2) throw new InvalidSaveError('Неизвестная версия сохранения не будет перезаписана.');
+    if (isRecord(value) && (value.version !== 2 || (value.rulesVersion !== undefined && value.rulesVersion !== 1)
+      || (value.contentVersion !== undefined && value.contentVersion !== 1))) throw new InvalidSaveError('Неизвестная версия сохранения не будет перезаписана.');
   }
   storage.setItem(saveKeyV2, backup);
   if (storage.getItem(saveKeyV2) !== backup) throw new InvalidSaveError('Не удалось проверить восстановленное сохранение.');
@@ -59,16 +64,58 @@ function parseSave(raw: string, version: 1 | 2): GameState {
   } catch (error) {
     throw new InvalidSaveError(`Не удалось разобрать сохранение: ${errorMessage(error)}`);
   }
+  const addedFields = ['step', 'countryId', 'backgroundId', 'flagshipId', 'flags', 'people', 'bills', 'crises',
+    'usedIds', 'activeCardId', 'answerOrder', 'pending', 'obligations', 'inauguration'];
+  if (version === 2 && isRecord(value) && value.version === 2 && addedFields.every((key) => !Object.hasOwn(value as object, key))
+    && isGameState(value, true)) value = upgradeLegacyV2(value as GameStateV2);
   if (!isGameState(value) || value.version !== version) throw new InvalidSaveError('Формат сохранения повреждён или не поддерживается.');
   return value;
+}
+
+function upgradeLegacyV2(old: GameStateV2): GameStateV2 {
+  const causes = old.causes;
+  const history: JournalEntry[] = old.history.map((entry, index) => {
+    const cause = causes.find((item) => item.date === entry.date && item.title === entry.title);
+    if (cause) return { ...cause, text: cause.detail };
+    const kind = index === 0 ? 'start' : entry.date === 'День выборов' ? 'election'
+      : entry.date === 'Начало срока' ? 'inauguration' : 'ending';
+    const turn = kind === 'start' ? 1 : kind === 'election' ? 6 : kind === 'inauguration' ? 7 : 54;
+    const causeId = kind === 'election' ? 'choice-6' : kind === 'inauguration' ? 'election'
+      : kind === 'ending' ? causes.at(-1)?.id : undefined;
+    return { ...entry, id: kind, turn, kind, actualDelta: {}, text: entry.detail, ...(causeId ? { causeId } : {}) };
+  });
+  const hasTerm = old.phase === 'presidency' || old.phase === 'finished';
+  const stats = { ...old.stats };
+  const groups = { ...old.groups };
+  if (hasTerm) {
+    for (const cause of causes.slice(6)) {
+      for (const [key, delta] of Object.entries(cause.actualDelta)) {
+        if (statIds.includes(key as StatId)) stats[key as StatId] -= delta!;
+        else groups[key as GroupId] -= delta!;
+      }
+    }
+  }
+  const scenario = old.phase === 'campaign' ? campaignScenarios[old.month]
+    : old.phase === 'presidency' ? presidencyScenarios[old.month % presidencyScenarios.length] : undefined;
+  const offset = old.answerOffset % (scenario?.choices.length ?? 1);
+  return { ...old, step: scenario ? 'choice' : 'report', countryId: 'control',
+    backgroundId: old.candidate.background, flagshipId: old.promises[0]!.id,
+    flags: {}, people: {}, bills: [], crises: [], usedIds: causes.map((cause) => cause.cardId),
+    activeCardId: scenario ? `${old.phase}-${old.month + 1}` : null,
+    answerOrder: scenario ? [...scenario.choices.slice(offset), ...scenario.choices.slice(0, offset)].map((c) => c.id) : [],
+    pending: [], obligations: [], history,
+    inauguration: hasTerm ? { stats, groups, promises: old.promises.map((p) => ({ ...p, progress: 0 })) } : null,
+  };
 }
 
 export function writeSave(state: GameState, storage: SaveStorage = window.localStorage): void {
   if (!isGameState(state)) throw new InvalidSaveError('Нельзя сохранить некорректное состояние игры.');
   const key = state.version === 1 ? saveKey : saveKeyV2;
   const previous = storage.getItem(key);
+  if (previous !== null) {
+    parseSave(previous, state.version);
+  }
   if (state.version === 2 && previous !== null) {
-    parseSave(previous, 2);
     storage.setItem(backupKeyV2, previous);
     if (storage.getItem(backupKeyV2) !== previous) throw new InvalidSaveError('Не удалось проверить резервную копию.');
   }
@@ -78,10 +125,13 @@ export function writeSave(state: GameState, storage: SaveStorage = window.localS
 }
 
 export function clearSave(storage: SaveStorage = window.localStorage, version: 1 | 2 = 1): void {
-  storage.removeItem(version === 1 ? saveKey : saveKeyV2);
+  const key = version === 1 ? saveKey : saveKeyV2;
+  const previous = storage.getItem(key);
+  if (previous !== null) parseSave(previous, version);
+  storage.removeItem(key);
 }
 
-function isGameState(value: unknown): value is GameState {
+function isGameState(value: unknown, allowLegacy = false): value is GameState {
   if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || !isPhase(value.phase)) return false;
   if (!isRecord(value.candidate) || !isString(value.candidate.name, 1, 40)
     || !isString(value.candidate.background, 1, 80)) return false;
@@ -130,7 +180,113 @@ function isGameState(value: unknown): value is GameState {
     })) return false;
     if ((phase === 'election' || phase === 'defeated')
       && electionScore(stats as Record<StatId, number>, groups as Record<GroupId, number>) !== value.electionScore) return false;
+    if (!allowLegacy && !isV2Contract(value)) return false;
   }
+  return true;
+}
+
+function isV2Contract(value: Record<string, unknown>): boolean {
+  const phase = value.phase as Phase;
+  const month = value.month as number;
+  const active = phase === 'campaign' || phase === 'presidency';
+  const scenario = phase === 'campaign' ? campaignScenarios[month]
+    : phase === 'presidency' ? presidencyScenarios[month % presidencyScenarios.length] : undefined;
+  if (value.step !== (active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
+    || !isString(value.backgroundId, 1, 80) || !isPledgeId(value.flagshipId)
+    || !(value.promises as PromiseRecord[]).some((promise) => promise.id === value.flagshipId)
+    || value.activeCardId !== (active ? `${phase}-${month + 1}` : null)
+    || !Array.isArray(value.answerOrder)) return false;
+  const offset = (value.answerOffset as number) % (scenario?.choices.length ?? 1);
+  const expectedOrder = scenario ? [...scenario.choices.slice(offset), ...scenario.choices.slice(0, offset)].map((c) => c.id) : [];
+  if (JSON.stringify(value.answerOrder) !== JSON.stringify(expectedOrder)) return false;
+  if (!isRecord(value.flags) || Object.entries(value.flags).length > 1000
+    || !Object.entries(value.flags).every(([key, item]) => isString(key, 1, 100) && typeof item === 'boolean')) return false;
+  if (!isRecord(value.people) || Object.entries(value.people).length > 1000
+    || !Object.entries(value.people).every(([key, item]) => isString(key, 1, 100) && isNumber(item, -100, 100))) return false;
+  if (!Array.isArray(value.usedIds) || value.usedIds.length > 1000
+    || !value.usedIds.every((id) => isString(id, 1, 100)) || new Set(value.usedIds).size !== value.usedIds.length) return false;
+  const causes = value.causes as GameStateV2['causes'];
+  if (JSON.stringify(value.usedIds) !== JSON.stringify(causes.map((cause) => cause.cardId))) return false;
+  let rng = value.seed as number;
+  let rngOffset = 0;
+  for (let i = 0; i <= causes.length; i++) {
+    const draw = nextRandom(rng);
+    rng = draw.state;
+    rngOffset = Math.floor(draw.value * 3);
+  }
+  if (value.rngState !== rng || value.answerOffset !== rngOffset) return false;
+  if (!Array.isArray(value.history) || !value.history.every(isJournalEntry)) return false;
+  const history = value.history as JournalEntry[];
+  const historyIds = new Set<string>();
+  for (const entry of history) {
+    if (historyIds.has(entry.id) || (entry.causeId && !historyIds.has(entry.causeId))) return false;
+    historyIds.add(entry.id);
+  }
+  const recordIds = new Set<string>();
+  for (const [records, kind] of [[value.bills, 'bill'], [value.crises, 'crisis']] as const) {
+    if (!Array.isArray(records) || records.length > 1000) return false;
+    for (const record of records) {
+      if (!isRecord(record) || !isString(record.id, 1, 100) || recordIds.has(record.id)
+        || !isString(record.sourceEntryId, 1, 100) || !historyIds.has(record.sourceEntryId)) return false;
+      if (kind === 'bill' && (!isPledgeId(record.pledge) || !['draft', 'passed', 'rejected'].includes(String(record.status))
+        || !isInteger(record.votes, 0, 100))) return false;
+      if (kind === 'crisis' && !isInteger(record.stage, 0, 3)) return false;
+      recordIds.add(record.id);
+    }
+  }
+  if (history[0]?.kind !== 'start' || history.filter((entry) => entry.kind === 'choice').length !== causes.length
+    || causes.some((cause) => !history.some((entry) => entry.id === cause.id && entry.cardId === cause.cardId
+      && entry.answerId === cause.answerId && JSON.stringify(entry.actualDelta) === JSON.stringify(cause.actualDelta)
+      && JSON.stringify(entry.promiseDelta) === JSON.stringify(cause.promiseDelta)))) return false;
+  const hasTerm = phase === 'presidency' || phase === 'finished';
+  if (!hasTerm && value.inauguration !== null) return false;
+  if (hasTerm && (!isRecord(value.inauguration) || !isRecord(value.inauguration.stats)
+    || !isRecord(value.inauguration.groups) || !statIds.every((id) => isNumber((value.inauguration as Record<string, Record<string, unknown>>).stats![id], 0, 100))
+    || !groupIds.every((id) => isNumber((value.inauguration as Record<string, Record<string, unknown>>).groups![id], 0, 100))
+    || !Array.isArray(value.inauguration.promises) || value.inauguration.promises.length !== 3
+    || !value.inauguration.promises.every((promise: unknown) => isPromiseRecord(promise) && promise.progress <= 3)
+    || JSON.stringify(value.inauguration.promises.map((promise: PromiseRecord) => promise.id))
+      !== JSON.stringify((value.promises as PromiseRecord[]).map((promise) => promise.id)))) return false;
+  if (!Array.isArray(value.pending) || value.pending.length > 1000 || !Array.isArray(value.obligations) || value.obligations.length > 1000) return false;
+  const queueIds = new Set<string>();
+  const currentTurn = turnNumber(phase, month);
+  for (const event of value.pending) {
+    if (!isRecord(event) || !isString(event.id, 1, 100) || queueIds.has(event.id)
+      || !isInteger(event.createdTurn, 1, 54) || !isInteger(event.dueTurn, Math.max(event.createdTurn + 1, currentTurn), 54)
+      || !isString(event.sourceEntryId, 1, 100) || !historyIds.has(event.sourceEntryId)) return false;
+    queueIds.add(event.id);
+    try { validateFollow(event.payload as GameStateV2['pending'][number]['payload']); } catch { return false; }
+    if (!isRecord(event.payload)) return false;
+    const delay = event.dueTurn - event.createdTurn;
+    if (event.payload.kind === 'letter' && delay !== event.payload.delay) return false;
+    if (event.payload.kind === 'scene' && (typeof event.payload.minDelay !== 'number'
+      || typeof event.payload.maxDelay !== 'number' || delay < event.payload.minDelay || delay > event.payload.maxDelay)) return false;
+    if (isRecord(event.payload) && event.payload.kind === 'scene') {
+      const target = event.payload.target;
+      if (!eventCatalog.some((card) => card.id === target)) return false;
+    }
+  }
+  for (const obligation of value.obligations) {
+    if (!isRecord(obligation) || !isString(obligation.id, 1, 100) || queueIds.has(obligation.id)
+      || !isString(obligation.sourceEntryId, 1, 100) || !historyIds.has(obligation.sourceEntryId)
+      || !isInteger(obligation.dueTurn, currentTurn, 54) || !isInteger(obligation.cost, 0, 100)) return false;
+    queueIds.add(obligation.id);
+  }
+  return true;
+}
+
+function isJournalEntry(value: unknown): boolean {
+  if (!isRecord(value) || !isHistoryEntry(value) || !isString(value.id, 1, 100)
+    || !isInteger(value.turn, 1, 54) || !['start', 'choice', 'election', 'inauguration', 'ending', 'effect'].includes(String(value.kind))
+    || !isString(value.text, 1, 1000) || !isRecord(value.actualDelta)) return false;
+  if (!Object.entries(value.actualDelta).every(([key, delta]) =>
+    ([...statIds, ...groupIds] as readonly string[]).includes(key) && isNumber(delta, -100, 100))) return false;
+  if (value.causeId !== undefined && !isString(value.causeId, 1, 100)) return false;
+  if (value.kind === 'choice' && (!isString(value.cardId, 1, 100) || !isString(value.answerId, 1, 100))) return false;
+  if (value.cardId !== undefined && !isString(value.cardId, 1, 100)) return false;
+  if (value.answerId !== undefined && !isString(value.answerId, 1, 100)) return false;
+  if (value.promiseDelta !== undefined && (!isRecord(value.promiseDelta)
+    || !Object.entries(value.promiseDelta).every(([key, delta]) => isPledgeId(key) && isInteger(delta, -3, 3)))) return false;
   return true;
 }
 
