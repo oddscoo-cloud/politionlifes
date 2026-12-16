@@ -1,6 +1,7 @@
 import { beginTerm, applyChoice, createGame } from './sim/game';
 import type { GameState } from './sim/types';
 import { clearSave, readSave, writeSave } from './storage/save';
+import { initializeTheme } from './ui/theme';
 import {
   candidateScreen,
   dashboardScreen,
@@ -12,6 +13,7 @@ import {
 import './ui/styles.css';
 
 const root = findApplicationRoot();
+initializeTheme();
 
 let state: GameState | null = null;
 let screen: 'home' | 'candidate' | 'game' = 'home';

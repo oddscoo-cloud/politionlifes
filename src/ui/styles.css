@@ -15,6 +15,30 @@
   --rose: #f1e4e3;
   --green: #2d6451;
   --gold: #a76b28;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  color: #f0e9e5;
+  background: #1c191a;
+  --wine: #3c1722;
+  --wine-dark: #f3e7e2;
+  --red: #df7379;
+  --cream: #211d1e;
+  --paper: #292425;
+  --ink: #f0e9e5;
+  --muted: #b7abad;
+  --line: #493c3e;
+  --rose: #3b2a2d;
+  --green: #8bc6a7;
+  --gold: #e6b875;
+}
+
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(ellipse at 86% 9%, rgba(199, 70, 79, 0.1), transparent 28rem),
+    #1c191a;
 }
 
 * {
@@ -85,6 +109,39 @@ summary:focus-visible {
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.masthead-actions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 18px;
+}
+
+.theme-toggle {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid rgba(246, 241, 234, 0.45);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cream);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.theme-toggle:hover {
+  background: rgba(246, 241, 234, 0.12);
+}
+
+.theme-status {
+  position: absolute;
+  right: 12px;
+  top: 100%;
+  z-index: 4;
+  max-width: min(460px, calc(100vw - 24px));
+  color: #ffe4df;
+  font-size: 11px;
 }
 
 #app {
@@ -932,6 +989,86 @@ h2 {
   margin-top: 24px;
 }
 
+:root[data-theme='dark'] .art-seal {
+  background: rgba(44, 36, 38, 0.86);
+}
+
+:root[data-theme='dark'] .note-card,
+:root[data-theme='dark'] .metric-card,
+:root[data-theme='dark'] .rail-card,
+:root[data-theme='dark'] .event-card,
+:root[data-theme='dark'] .candidate-form,
+:root[data-theme='dark'] .result-card {
+  background: var(--paper);
+}
+
+:root[data-theme='dark'] .text-input {
+  border-color: #645457;
+  background: #211d1e;
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .promise-option,
+:root[data-theme='dark'] .choice-card {
+  border-color: var(--line);
+  background: #211d1e;
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] .promise-option:has(input:checked),
+:root[data-theme='dark'] .promise-option.selected,
+:root[data-theme='dark'] .choice-card:hover {
+  border-color: #a75a62;
+  background: #342427;
+}
+
+:root[data-theme='dark'] .meter,
+:root[data-theme='dark'] .phase-progress {
+  background: #493d3f;
+}
+
+:root[data-theme='dark'] .choice-effects small {
+  background: #383033;
+  color: #e4d9d7;
+}
+
+:root[data-theme='dark'] .choice-effects .effect-positive {
+  background: #234034;
+  color: #b8e3c9;
+}
+
+:root[data-theme='dark'] .choice-effects .effect-negative {
+  background: #482a2d;
+  color: #f1b8b8;
+}
+
+:root[data-theme='dark'] .promise-pill {
+  background: #482e33;
+  color: #f0c4c6;
+}
+
+:root[data-theme='dark'] .button-secondary {
+  border-color: #a8757a;
+  color: #f0d7d8;
+}
+
+:root[data-theme='dark'] .button-secondary:hover,
+:root[data-theme='dark'] .button-quiet:hover {
+  background: #3b2a2d;
+}
+
+:root[data-theme='dark'] .button-quiet {
+  color: #edcccf;
+}
+
+:root[data-theme='dark'] .result-symbol {
+  background: #773240;
+}
+
+:root[data-theme='dark'] .result-loss .result-symbol {
+  background: #51474a;
+}
+
 @media (max-width: 950px) {
   .landing-art {
     top: 150px;
@@ -963,6 +1100,10 @@ h2 {
 
   .masthead-note {
     display: none;
+  }
+
+  .masthead-actions {
+    gap: 8px;
   }
 
   .page-shell {

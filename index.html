@@ -14,7 +14,11 @@
         <img src="./favicon.svg" alt="" width="34" height="34" />
         <span>Beyond <strong>President</strong></span>
       </a>
-      <p class="masthead-note">Одна кампания. Один срок. Решения, которые переживут заголовки.</p>
+      <div class="masthead-actions">
+        <p class="masthead-note">Одна кампания. Один срок. Решения, которые переживут заголовки.</p>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
+        <span id="theme-status" class="theme-status" role="status" aria-live="polite"></span>
+      </div>
     </header>
     <main id="app" aria-live="polite">
       <p class="loading">Загрузка симулятора…</p>
