@@ -29,3 +29,7 @@ npm run build
 - `src/storage/` — локальное сохранение прогресса;
 - `src/ui/` — экраны, компоненты и стили;
 - `src/main.ts` — запуск приложения и обработчики пользовательских действий.
+
+## Развитие Beyond President
+
+[План из восьми блоков](docs/PLAN.md) · [Геймдизайн и механики](docs/Beyond-President-Copilot.md) · [Инструкции Copilot](.github/copilot-instructions.md) · [Журнал](docs/PROGRESS.md)
