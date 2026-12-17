@@ -1,3 +1,4 @@
+import { localize } from './i18n';
 import { readTheme, writeTheme } from '../storage/preferences';
 import type { Theme } from '../storage/preferences';
 
@@ -22,6 +23,7 @@ export function initializeTheme(): void {
     } catch (error) {
       status.textContent = `Тема изменена, но выбор не сохранён: ${messageOf(error)}`;
     }
+    localize(toggle.parentElement!);
   });
 
   function applyTheme(selected: Theme): void {
