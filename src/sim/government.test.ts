@@ -42,3 +42,34 @@ it('rejects 51, allows another vote at 52 and records the price of an amendment'
   expect(full.groups.retirees - amended.groups.retirees).toBe(3);
   expect(enterMonth({ ...amended, month: amended.month + 2 }).history.at(-1)?.text).toContain('малые отделения');
 });
+
+it('settles shortfalls once, preserves zero-cost options and respects deadlines', () => {
+  const s = term();
+  const poor = { ...s, stats: { ...s.stats, budget: 1 }, month: 1,
+    obligations: [{ id: 'due', dueTurn: 8, cost: 4, sourceEntryId: 'start' }] };
+  const next = enterMonth(poor);
+  expect(next.stats.budget).toBe(0);
+  expect(next.stats.services).toBe(s.stats.services - 3);
+  expect(next.stats.trust).toBe(s.stats.trust - 3);
+  expect(next.obligations).toHaveLength(0);
+  expect(enterMonth({ ...s, month: 12 }).stats.trust).toBe(s.stats.trust - 3);
+  expect(enterMonth({ ...s, month: 24 }).stats.popularity).toBe(s.stats.popularity - 4);
+  const empty = act({ ...s, stats: { ...s.stats, budget: 0 } }, 'skip');
+  const choose = (answerId: string) => dispatchCommand(empty, { kind: 'choose', expectedRevision: empty.revision,
+    cardId: empty.activeCardId!, answerId });
+  expect(choose('health-pilot')).toBe(empty);
+  expect(choose('open-calendar').month).toBe(1);
+});
+
+it('consumes discounts and votes once and alternates outreach groups', () => {
+  const s = term();
+  const bonus = { ...s, flags: { ...s.flags, jobsVotes: true, councilVotes: true, pilotDiscount: true } };
+  const pilot = act(bonus, 'regions');
+  expect(pilot.stats.budget).toBe(s.stats.budget);
+  const passed = act(quarter(pilot,46),'regions');
+  expect(passed.bills[0]?.votes).toBe(52);
+  expect(passed.flags.jobsVotes || passed.flags.councilVotes).toBe(false);
+  const next = quarter(act(s,'visit-rural'),40);
+  expect(act(next,'visit-rural')).toBe(next);
+  expect(act(next,'visit-business').groups.business).toBe(s.groups.business + 6);
+});

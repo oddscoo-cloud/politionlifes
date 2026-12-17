@@ -89,6 +89,18 @@ function note(s: GameStateV2, id: string, text: string, delta: Delta, source?: s
   return { ...state, history: [...s.history, entry] };
 }
 
+function settlePayments(s: GameStateV2) {
+  const due = s.obligations.filter(o => o.dueTurn === s.month + 7).sort((a,b) => a.id.localeCompare(b.id));
+  if (!due.length) return s;
+  for (const payment of due) {
+    const paid = Math.min(s.stats.budget, payment.cost);
+    const deficit = payment.cost - paid;
+    s = note(s, 'payment-' + payment.id, deficit ? 'Нехватка средств по обязательству · ' + deficit : 'Обязательный платёж проведён',
+      deficit ? { trust: -deficit, services: -deficit } : {}, payment.sourceEntryId, paid);
+  }
+  return { ...s, obligations: s.obligations.filter(o => o.dueTurn !== s.month + 7) };
+}
+
 export function enterMonth(s: GameStateV2): GameStateV2 {
   if (!s.flags.government || s.phase !== 'presidency') return s;
   const m = s.month;
@@ -102,8 +114,9 @@ export function enterMonth(s: GameStateV2): GameStateV2 {
       s = note(s, 'income-' + m, 'Квартальные поступления при занятости ' + s.stats.employment, { budget: income });
       if (s.stats.services < 40) s = note(s, 'maintenance-' + m, 'Дополнительное обслуживание служб.', {}, undefined, 1);
     }
-    return { ...s, step: 'agenda' };
+    return { ...settlePayments(s), step: 'agenda' };
   }
+  s = settlePayments(s);
   if (m % 3 === 2) {
     const source = s.history.find(e => e.id === 'agenda-' + (m - 2));
     const p = s.promises.find(p => p.progress === 3 && source?.promiseDelta?.[p.id]);

@@ -1,3 +1,4 @@
+import { agendaOptions, availableVotes } from '../sim/government';
 import { routeOpen, routePrice } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
 import type { CountryId } from '../data/countries';
@@ -250,15 +251,18 @@ export function dashboardScreen(
 
   const scenario = currentScenario(state);
   if (scenario) {
+    const agenda = state.version === 2 && state.step === 'agenda';
     const eventCard = el('section', 'event-card');
     const eventHeader = el('header', 'event-header');
-    eventHeader.append(el('p', 'eyebrow', campaign ? 'ПОВЕСТКА КАМПАНИИ' : 'РЕШЕНИЕ МЕСЯЦА'),
+    eventHeader.append(el('p', 'eyebrow', agenda ? 'КВАРТАЛ ' + (1 + state.month / 3) + ' ИЗ 16' : campaign ? 'ПОВЕСТКА КАМПАНИИ' : 'РЕШЕНИЕ МЕСЯЦА'),
       el('span', 'event-mark', '✳'));
     eventCard.append(
       eventHeader,
-      el('h2', '', scenario.title),
-      el('p', 'event-description', scenario.description),
-      el('p', 'choice-prompt', 'Как поступить? Решение вступит в силу после нажатия.'),
+      el('h2', '', agenda ? 'Повестка правительства' : scenario.title),
+      el('p', 'event-description', agenda
+        ? `Резерв ${state.stats.budget} · Голоса ${availableVotes(state)} из 52. Выберите одно действие, затем решите вопрос месяца.`
+        : scenario.description),
+      el('p', 'choice-prompt', agenda ? 'Пилот → Закон → Внедрение' : 'Как поступить? Решение вступит в силу после нажатия.'),
     );
     if (state.version === 2 && state.flags.valleyStory) {
       const news = el('div', 'note-card');
@@ -287,13 +291,32 @@ export function dashboardScreen(
         pay.disabled = state.stats.budget < cost;
         news.append(pay);
       }
+      if (!campaign && state.flags.government) {
+        const due = state.obligations.filter(o => o.dueTurn <= state.month + 10).reduce((sum,o) => sum + o.cost, 0);
+        if (due) news.append(el('p', '', 'Обязательные платежи в следующие три месяца · ' + due));
+      }
       if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
     }
     const choices = el('div', 'choice-list');
     const orderedChoices = state.version === 2
       ? state.answerOrder.map((id) => scenario.choices.find((choice) => choice.id === id)!).filter(Boolean)
       : scenario.choices;
-    for (const [index, choice] of orderedChoices.entries()) {
+    if (agenda) {
+      const visits = el('details', 'agenda-visits');
+      visits.append(el('summary', '', 'Выездная приёмная · выбрать группу'));
+      const visitList = el('div', 'choice-list');
+      visits.append(visitList);
+      for (const option of agendaOptions(state)) {
+        const button = actionButton('', () => onChoose(option.id), 'agenda-option');
+        button.disabled = option.cost > state.stats.budget;
+        const impact = formatDelta(option.delta).replace('Фактические изменения: ', '');
+        button.append(el('strong', '', option.title), el('small', '',
+          (option.cost ? 'Расход ' + option.cost + ' · ' : '') + impact +
+          (button.disabled ? ' · Не хватает средств. Пересмотрите льготы.' : '')));
+        (option.id.startsWith('visit-') ? visitList : choices).append(button);
+      }
+      choices.insertBefore(visits, choices.lastChild);
+    } else for (const [index, choice] of orderedChoices.entries()) {
       const button = actionButton('', () => onChoose(choice.id), 'choice-card');
       button.append(
         el('span', 'choice-index', String(index + 1).padStart(2, '0')),
@@ -303,6 +326,10 @@ export function dashboardScreen(
           choiceEffects(choice)),
         el('span', 'choice-arrow', '→'),
       );
+      if (state.version === 2 && state.flags.government && state.stats.budget + (choice.changes.budget ?? 0) < 0) {
+        button.disabled = true;
+        button.querySelector('.choice-copy')?.append(el('small', '', 'Недостаточно средств. Пополните резерв в следующем квартале.'));
+      }
       choices.append(button);
     }
     eventCard.append(choices);
@@ -326,12 +353,16 @@ export function dashboardScreen(
 
   const promises = el('section', 'rail-card promise-status');
   promises.append(el('p', 'eyebrow', 'ОБЕЩАНИЯ'), el('h2', '', 'Программа'));
+  if (state.version === 2 && state.flags.government) {
+    promises.append(el('p', 'helper', 'Главная цель — ' + state.promises[0]!.title + '. К концу года 1 нужен пилот (иначе доверие −3), года 2 — закон (иначе поддержка −4). Внедрение к концу года 3 даст +4 доверия.'));
+  }
   for (const promise of state.promises) {
     const row = el('div', 'promise-status-row');
     row.append(
       el('div', 'promise-title-row',
         el('span', '', promise.title),
-        el('small', '', promiseStatus(promise.progress))),
+        el('small', '', state.version === 2 && state.flags.government
+          ? ['Обещано','Пилот','Закон','Внедрено'][promise.progress]! : promiseStatus(promise.progress))),
     );
     const bar = el('div', 'meter meter-small');
     const fill = el('span');

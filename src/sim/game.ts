@@ -97,6 +97,11 @@ export function createValleyCampaign(candidate: Candidate, pledges: readonly Ple
     answerOrder: [...choices.slice(base.answerOffset), ...choices.slice(0, base.answerOffset)].map(c => c.id) };
 }
 
+export function createGovernmentCampaign(candidate: Candidate, pledges: readonly PledgeId[], seed: number): GameStateV2 {
+  const base = createValleyCampaign(candidate, pledges, seed);
+  return { ...base, flags: { ...base.flags, government: true } };
+}
+
 export function currentScenario(state: GameState) {
   if (state.version === 2 && state.flags.valleyStory && state.phase === 'campaign')
     return valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);

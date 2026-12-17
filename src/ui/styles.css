@@ -1204,3 +1204,22 @@ h2 {
     transition-duration: 0.01ms !important;
   }
 }
+
+.agenda-option, .agenda-visits summary {
+  display: grid;
+  gap: 5px;
+  min-height: 44px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--wine-dark);
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.agenda-option small { color: var(--muted); }
+.agenda-option:not(:disabled):hover, .agenda-visits summary:hover { background: var(--rose); }
+.agenda-visits summary { display: list-item; font-weight: 600; }
+.agenda-visits[open] summary { margin-bottom: 9px; }
+.agenda-option:disabled, .choice-card:disabled { cursor: not-allowed; border-style: dashed; background: var(--cream); }
