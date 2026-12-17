@@ -108,12 +108,23 @@ function upgradeLegacyV2(old: GameStateV2): GameStateV2 {
   };
 }
 
-export function writeSave(state: GameState, storage: SaveStorage = window.localStorage): void {
+export class SaveConflict extends Error {
+  constructor() { super('В другой вкладке изменилась партия. Загрузите актуальное сохранение.'); }
+}
+
+export function writeSave(state: GameState, storage: SaveStorage = window.localStorage, expected?: GameState | null): void {
   if (!isGameState(state)) throw new InvalidSaveError('Нельзя сохранить некорректное состояние игры.');
   const key = state.version === 1 ? saveKey : saveKeyV2;
   const previous = storage.getItem(key);
-  if (previous !== null) {
-    parseSave(previous, state.version);
+  const current = previous === null ? null : parseSave(previous, state.version);
+  if (JSON.stringify(current) === JSON.stringify(state) && previous === JSON.stringify(state)) return;
+  // Compare the full snapshot too: restored saves can share the same revision.
+  if (expected !== undefined && JSON.stringify(current) !== JSON.stringify(expected)) throw new SaveConflict();
+  if (current?.version === 2 && state.version === 2 && expected === undefined
+    && JSON.stringify(current) !== JSON.stringify(state)
+    && (current.runId !== state.runId || state.revision !== current.revision + 1
+      || JSON.stringify(state.history.slice(0, current.history.length)) !== JSON.stringify(current.history))) {
+    throw new SaveConflict();
   }
   if (state.version === 2 && previous !== null) {
     storage.setItem(backupKeyV2, previous);
@@ -163,6 +174,7 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
     if (value.rulesVersion !== 1 || value.contentVersion !== 1
       || !isInteger(value.seed, 0, 0xffffffff) || !isInteger(value.rngState, 0, 0xffffffff)
       || !isInteger(value.answerOffset, 0, 2)
+      || (value.runId !== undefined && !isString(value.runId, 1, 100))
       || !isInteger(value.revision, 0, 55) || !Array.isArray(value.causes)
       || value.causes.length > 54 || !value.causes.every(isCauseEntry)) return false;
     const expectedChoices = phase === 'campaign' ? value.month : phase === 'election' || phase === 'defeated'

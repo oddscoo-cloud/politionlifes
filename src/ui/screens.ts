@@ -112,6 +112,7 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
 export function candidateScreen(
   onBack: () => void,
   onCreate: (candidate: { readonly name: string; readonly background: string }, pledges: readonly PledgeId[], countryId: CountryId) => void,
+  preview = false,
 ): HTMLElement {
   const page = el('section', 'page-shell setup-page');
   const heading = el('header', 'section-heading');
@@ -168,7 +169,7 @@ export function candidateScreen(
   const submit = el('button', 'button button-primary', 'Начать кампанию');
   submit.type = 'submit';
   buttons.append(submit);
-  form.append(nameLabel, backgroundLabel, countryLabel, fieldset, formError, buttons);
+  form.append(nameLabel, backgroundLabel, ...(preview ? [countryLabel] : []), fieldset, formError, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const selected = checks.filter((check) => check.checked).map((check) => check.value as PledgeId);
@@ -397,7 +398,7 @@ export function endingScreen(state: GameState, onNewGame: () => void): HTMLEleme
   return page;
 }
 
-export function errorScreen(message: string, onRetry: () => void, onReset?: () => void, onRestore?: () => void): HTMLElement {
+export function errorScreen(message: string, onRetry: () => void, onReset?: () => void, onRestore?: () => void, retryLabel = 'Повторить', onCancel?: () => void): HTMLElement {
   const page = el('section', 'page-shell error-page');
   const card = el('article', 'result-card result-loss');
   card.append(
@@ -406,7 +407,8 @@ export function errorScreen(message: string, onRetry: () => void, onReset?: () =
     el('p', 'lede', message),
     el('p', 'helper', 'Повторите действие или восстановите резервную копию, если она доступна.'),
   );
-  const buttons = el('div', 'button-row', actionButton('Повторить', onRetry, 'button button-secondary'));
+  const buttons = el('div', 'button-row', actionButton(retryLabel, onRetry, 'button button-secondary'));
+  if (onCancel) buttons.append(actionButton('Отменить ход и загрузить сохранение', onCancel, 'button button-quiet'));
   if (onRestore) buttons.append(actionButton('Восстановить резерв V2', onRestore, 'button button-secondary'));
   if (onReset) buttons.append(actionButton('Удалить сохранение и начать', onReset, 'button button-primary'));
   card.append(buttons);

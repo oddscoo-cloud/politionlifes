@@ -98,3 +98,49 @@ describe('independent save slots', () => {
     }
   });
 });
+
+it('rejects another tab and a replaced run even at the same revision', () => {
+  const storage = new MemoryStorage();
+  const a = { ...createGameV2({ name: 'А', background: 'Мэр' }, ['jobs','homes','health'], 1), runId: 'one' };
+  writeSave(a, storage, null);
+  const b = applyChoice(a, a.answerOrder[0]!);
+  writeSave(b, storage, a);
+  expect(() => writeSave(applyChoice(a, a.answerOrder[1]!), storage, a)).toThrow(/вкладке/);
+  expect(readSave(storage, 2)).toEqual(b);
+  const replacement = { ...a, runId: 'two' };
+  writeSave(replacement, storage, b);
+  expect(() => writeSave(b, storage, a)).toThrow(/вкладке/);
+  expect(readBackup(storage)).toEqual(b);
+});
+
+it('keeps the last valid turn on quota failure and retries once', () => {
+  const storage = new MemoryStorage();
+  const a = createGameV2({ name: 'А', background: 'Мэр' }, ['jobs','homes','health'], 1);
+  writeSave(a, storage);
+  const b = applyChoice(a, a.answerOrder[0]!);
+  const put = storage.setItem.bind(storage);
+  storage.setItem = (key, value) => {
+    if (!key.endsWith('backup')) throw new Error('quota');
+    put(key, value);
+  };
+  expect(() => writeSave(b, storage, a)).toThrow('quota');
+  expect(readSave(storage, 2)).toEqual(a);
+  storage.setItem = put;
+  writeSave(b, storage, a);
+  writeSave(b, storage, a);
+  expect(readBackup(storage)).toEqual(a);
+});
+
+it('resumes after every choice through all 48 months', () => {
+  const storage = new MemoryStorage();
+  let state: ReturnType<typeof createGame> | ReturnType<typeof createGameV2> =
+    createGameV2({ name: 'А', background: 'Мэр' }, ['health','jobs','regions'], 42);
+  writeSave(state, storage);
+  for (let step = 0; step < 55; step++) {
+    const next = state.phase === 'election' ? beginTerm(state) : applyChoice(state, currentScenario(state)!.choices[0]!.id);
+    writeSave(next, storage, state);
+    state = readSave(storage, 2)!;
+    expect(state).toEqual(next);
+  }
+  expect(state.phase).toBe('finished');
+});
