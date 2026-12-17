@@ -66,6 +66,12 @@ export function agendaOptions(s: GameStateV2): Option[] {
       cost: 2, delta: { [group]: 6 } });
   }
   options.push({ id: 'skip', title: 'Пропустить этот квартал', cost: 0, delta: {} });
+  // Rotate the order in which the cabinet presents proposals. Keep visits and skip at the end.
+  if (s.flags.deck) {
+    const proposals=options.filter(o=>!o.id.startsWith('visit-') && o.id!=='skip');
+    const offset=(s.rngState>>>8)%proposals.length;
+    return [...proposals.slice(offset),...proposals.slice(0,offset),...options.slice(proposals.length)];
+  }
   return options;
 }
 
@@ -106,6 +112,7 @@ function settlePayments(s: GameStateV2) {
   const due = s.obligations.filter(o => o.dueTurn === s.month + 7).sort((a,b) => a.id.localeCompare(b.id));
   if (!due.length) return s;
   const receipts: Record<string, string> = {
+    programmes: 'Обслуживание действующих программ.',
     tax: 'Вступила в силу налоговая передышка.',
     sign: 'Вечерний рейс запущен.',
     declare: 'Начались выплаты по заявлениям.',
@@ -113,7 +120,7 @@ function settlePayments(s: GameStateV2) {
   for (const payment of due) {
     const paid = Math.min(s.stats.budget, payment.cost);
     const deficit = payment.cost - paid;
-    s = note(s, 'payment-' + payment.id, deficit ? 'Нехватка средств по обязательству · ' + deficit : receipts[payment.id] ?? 'Обязательный платёж проведён',
+    s = note(s, 'payment-' + payment.id, deficit ? 'Нехватка средств по обязательству · ' + deficit : receipts[payment.id.split('-')[0]!] ?? 'Обязательный платёж проведён',
       deficit ? { trust: -deficit, services: -deficit } : {}, payment.sourceEntryId, paid);
   }
   return { ...s, obligations: s.obligations.filter(o => o.dueTurn !== s.month + 7) };
@@ -131,6 +138,10 @@ export function enterMonth(s: GameStateV2): GameStateV2 {
       const income = s.stats.employment >= 55 ? 3 : s.stats.employment >= 40 ? 2 : 1;
       s = note(s, 'income-' + m, 'Квартальные поступления при занятости ' + s.stats.employment, { budget: income });
       if (s.stats.services < 40) s = note(s, 'maintenance-' + m, 'Дополнительное обслуживание служб.', {}, undefined, 1);
+    }
+    if(s.flags.deck && m>0) {
+      const cost=s.promises.filter(p=>p.progress>0).length;
+      if(cost) s={...s,obligations:[...s.obligations,{id:'programmes-'+m,sourceEntryId:'inauguration',dueTurn:m+7,cost}]};
     }
     return { ...settlePayments(s), step: 'agenda' };
   }

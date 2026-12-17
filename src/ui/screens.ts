@@ -303,7 +303,9 @@ export function dashboardScreen(
       }
       if (state.flags.government) {
         const turn = campaign ? state.month + 1 : state.month + 7;
-        const due = state.obligations.filter(o => o.dueTurn <= turn + 3).reduce((sum,o) => sum + o.cost, 0);
+        const recurring=state.flags.deck && !campaign && state.month<45 ? state.promises.filter(p=>p.progress>0).length : 0;
+        if (agenda && state.flags.deck) news.append(el('p','','Каждая начатая программа стоит 1 за квартал со следующего квартала. При дефиците падают доверие и услуги.'));
+        const due = recurring + state.obligations.filter(o => o.dueTurn <= turn + 3).reduce((sum,o) => sum + o.cost, 0);
         if (due) news.append(el('p', '', (campaign ? 'При победе в первый месяц срока · ' : 'Обязательные платежи в следующие три месяца · ') + due));
       }
       if (!campaign && state.flags.deck) {
