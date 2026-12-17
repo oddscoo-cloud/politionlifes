@@ -138,6 +138,7 @@ export interface GameStateV2 extends GameStateBase {
   readonly seed: number;
   readonly rngState: number;
   readonly answerOffset: number;
+  readonly invitation?: {side: GroupId|StatId; source:string; title:string; turn:number} | null;
   readonly runId?: string;
   readonly revision: number;
   readonly causes: readonly CauseEntry[];

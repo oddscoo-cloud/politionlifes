@@ -1,4 +1,4 @@
-import { voices } from './voices';
+import { voices, outcomes } from './voices';
 import type { Answer, Card, Delta, Follow, PledgeId } from '../../sim/types';
 import { ordinary } from './ordinary';
 
@@ -27,7 +27,7 @@ const regular = ordinary.map(([id,title,a,b,x,y],index) => {
   const topic = id.slice(0,-2) as PledgeId;
   const choices = [answer('a',a,{[x]:3,[y]:-2}),answer('b',b,{[y]:3,[x]:-2})];
   if (combinations[id]) choices.push(gated(answer('both',combinations[id],{[x]:2,[y]:2},4),topic,2));
-  return card(id,title,voices[index]!,choices,topic);
+  return card(id,title,voices[index]!,choices.map((a,i)=>({...a,reaction:outcomes[index]![i] ?? "Обе стороны приняли совместный план."})),topic);
 });
 
 export const dates: Record<number,string> = {1:'first',12:'report',24:'middle',36:'last-budget',48:'signature'};
