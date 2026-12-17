@@ -7,7 +7,7 @@ export const witnesses: Record<GroupId, string> = {
   students: 'Лев',
   retirees: 'Нина',
   business: 'Ян',
-  rural: 'Вера',
+  rural: 'Надежда',
 };
 export const careers: Record<string, string> = {
   'Мэр города': 'Скидка 3 на пилот',

@@ -104,7 +104,7 @@ export function homeScreen(
           ' · Резерв ' +
           savedRun.stats.budget +
           (routeOpen(savedRun)
-            ? ' · Вера ждёт рейс до конца месяца 6.'
+            ? ' · Надежда ждёт рейс до конца месяца 6.'
             : pending
               ? ' · Продолжение в месяце ' + (pending.dueTurn - 6)
               : '')
@@ -418,7 +418,7 @@ export function dashboardScreen(
       const news = el('div', 'note-card');
       news.setAttribute('aria-live', 'polite');
       const origin = state.activeCardId && sourceFor(state, state.activeCardId);
-      if (origin) news.append(el('strong', '', 'Почему сейчас? ' + origin.title + ' · ' + origin.detail));
+      if (origin) news.append(el('strong', '', 'Почему сейчас? ' + origin.title + ' · ' + storyText(origin.detail)));
       const recent = state.history.filter(
         (entry) =>
           (entry.kind === 'effect' && entry.turn === (campaign ? state.month + 1 : state.month + 7)) ||
@@ -428,7 +428,7 @@ export function dashboardScreen(
             entry.turn !== 6)
       );
       for (const entry of recent) {
-        news.append(el('p', '', entry.detail));
+        news.append(el('p', '', storyText(entry.detail)));
         if (Object.values(entry.actualDelta).some(Boolean))
           news.append(el('small', '', formatDelta(entry.actualDelta)));
       }
@@ -442,7 +442,7 @@ export function dashboardScreen(
         ].filter(Boolean);
         if (bonuses.length) news.append(el('p', '', 'Договорённости для будущих реформ · ' + bonuses.join(' · ')));
       }
-      if (campaign && state.month > 0 && state.month <= 2) news.append(el('p', '', 'Встреча с Верой · месяц 3'));
+      if (campaign && state.month > 0 && state.month <= 2) news.append(el('p', '', 'Встреча с Надеждой · месяц 3'));
       if (routeOpen(state)) {
         const cost = routePrice(state);
         news.append(el('p', '', 'До конца месяца 6 · за просрочку доверие −5, регионы −6.'));
@@ -603,7 +603,7 @@ export function dashboardScreen(
   const recent = state.history.slice(-5).reverse();
   for (const entry of recent) {
     const item = el('article', 'journal-entry');
-    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
+    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', storyText(entry.detail)));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
       item.id = 'record-' + journalEntry.id;
@@ -618,7 +618,7 @@ export function dashboardScreen(
       if (!memories.length) continue;
       const person = el('details', 'helper');
       person.append(el('summary', '', witnesses[group.id] + ' · отношение ' + (state.people[group.id] ?? 0)));
-      for (const m of memories) person.append(el('p', '', m.title + ' · ' + m.detail));
+      for (const m of memories) person.append(el('p', '', m.title + ' · ' + storyText(m.detail)));
       groups.append(person);
     }
   }
@@ -688,7 +688,7 @@ export function endingScreen(
       el('p', 'helper', `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`)
     );
   if (defeated && state.version === 2 && state.flags.valleyStory)
-    heading.append(el('p', 'helper', state.history.at(-1)!.detail));
+    heading.append(el('p', 'helper', storyText(state.history.at(-1)!.detail)));
   if (defeated) heading.append(electionBreakdown(state));
   const summary = el('div', 'ending-grid');
   const stats = el('section', 'rail-card');
@@ -714,7 +714,7 @@ export function endingScreen(
   timeline.append(el('p', 'eyebrow', 'ХРОНИКА'), el('h2', '', 'Путь решений'));
   for (const entry of [...state.history].reverse()) {
     const item = el('article', 'journal-entry');
-    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
+    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', storyText(entry.detail)));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
       item.id = 'record-' + journalEntry.id;
@@ -855,4 +855,9 @@ function electionBreakdown(state: GameState): HTMLElement {
     );
   }
   return section;
+}
+
+// Keep saved history byte-for-byte intact for conflict checks. Never rewrite candidate names.
+function storyText(text: string): string {
+  return text.replace(/(?<![а-яёА-ЯЁ])Вера(?= )/g, 'Надежда');
 }
