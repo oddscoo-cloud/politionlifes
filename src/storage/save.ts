@@ -1,3 +1,4 @@
+import { termCard } from '../sim/government';
 import { valleyCard } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
 import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
@@ -177,10 +178,17 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
       || !isInteger(value.seed, 0, 0xffffffff) || !isInteger(value.rngState, 0, 0xffffffff)
       || !isInteger(value.answerOffset, 0, 2)
       || (value.runId !== undefined && !isString(value.runId, 1, 100))
-      || !isInteger(value.revision, 0, 56) || !Array.isArray(value.causes)
+      || !isInteger(value.revision, 0, 72) || !Array.isArray(value.causes)
       || value.causes.length > 54 || !value.causes.every(isCauseEntry)) return false;
     const story = isRecord(value.flags) && value.flags.valleyStory === true;
     const paid = isRecord(value.flags) && value.flags.routePaid === true;
+    const government = isRecord(value.flags) && value.flags.government === true;
+    const agendas = value.history.filter(e => typeof e.id === 'string' && e.id.startsWith('agenda-'));
+    const inTerm = phase === 'presidency' || phase === 'finished';
+    const due = government && phase === 'presidency' && value.month % 3 === 0 && value.step !== 'agenda';
+    const completed = government && inTerm ? Math.ceil(value.month / 3) + Number(due) : 0;
+    if (agendas.length !== completed || agendas.some((e,i) => e.id !== 'agenda-' + i * 3
+      || e.turn !== 7 + i * 3 || e.kind !== 'effect' || typeof e.answerId !== 'string')) return false;
     const actions = value.causes as GameStateV2['causes'];
     if (story && value.countryId !== 'valley') return false;
     if (paid && (!story || actions[2]?.answerId !== 'defer' || !(phase === 'finished' || (phase === 'presidency' && value.month >= 1))
@@ -188,11 +196,11 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
     const expectedChoices = phase === 'campaign' ? value.month : phase === 'election' || phase === 'defeated'
       ? 6 : 6 + value.month;
     if (value.causes.length !== expectedChoices
-      || value.revision !== expectedChoices + Number(paid) + (phase === 'presidency' || phase === 'finished' ? 1 : 0)) return false;
+      || value.revision !== expectedChoices + completed + Number(paid) + (phase === 'presidency' || phase === 'finished' ? 1 : 0)) return false;
     if (!value.causes.every((entry: unknown, index: number) => {
       if (!isRecord(entry)) return false;
       const campaign = index < 6;
-      const scenario = campaign ? (story ? valleyCard(index, actions[0]?.answerId) : campaignScenarios[index]) : presidencyScenarios[(index - 6) % presidencyScenarios.length];
+      const scenario = campaign ? (story ? valleyCard(index, actions[0]?.answerId) : campaignScenarios[index]) : termCard(index - 6, government);
       return entry.turn === index + 1
         && entry.id === `choice-${index + 1 + (campaign ? 0 : 1)}`
         && entry.cardId === `${campaign ? 'campaign' : 'presidency'}-${campaign ? index + 1 : index - 5}`
@@ -208,11 +216,13 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
 function isV2Contract(value: Record<string, unknown>): boolean {
   const phase = value.phase as Phase;
   const month = value.month as number;
+  const government = isRecord(value.flags) && value.flags.government === true;
+  const agenda = government && phase === 'presidency' && month % 3 === 0 && value.step === 'agenda';
   const active = phase === 'campaign' || phase === 'presidency';
   const story = isRecord(value.flags) && value.flags.valleyStory === true;
   const scenario = phase === 'campaign' ? (story ? valleyCard(month, (value.causes as GameStateV2['causes'])[0]?.answerId) : campaignScenarios[month])
-    : phase === 'presidency' ? presidencyScenarios[month % presidencyScenarios.length] : undefined;
-  if (value.step !== (active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
+    : phase === 'presidency' ? termCard(month, government) : undefined;
+  if (value.step !== (agenda ? 'agenda' : active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
     || !isString(value.backgroundId, 1, 80) || !isPledgeId(value.flagshipId)
     || !(value.promises as PromiseRecord[]).some((promise) => promise.id === value.flagshipId)
     || value.activeCardId !== (active ? `${phase}-${month + 1}` : null)

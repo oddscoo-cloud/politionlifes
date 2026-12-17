@@ -1,5 +1,5 @@
 import { fundRoute } from './sim/valley';
-import { createValleyCampaign, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
+import { createGovernmentCampaign, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
 import { SaveConflict, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
@@ -45,7 +45,7 @@ function render(): void {
       (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
         const next = preview
-          ? { ...(countryId === 'valley' ? createValleyCampaign(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
+          ? { ...(countryId === 'valley' ? createGovernmentCampaign(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
           : createGame(candidate, pledges);
         saveAndOpen(next);
       },
@@ -79,7 +79,9 @@ function render(): void {
           return;
         }
         const next = current.version === 2
-          ? dispatchCommand(current, { kind: 'choose', expectedRevision: current.revision, cardId: current.activeCardId ?? '', answerId: choiceId })
+          ? current.step === 'agenda'
+            ? dispatchCommand(current, { kind: 'agenda', expectedRevision: current.revision, id: choiceId })
+            : dispatchCommand(current, { kind: 'choose', expectedRevision: current.revision, cardId: current.activeCardId ?? '', answerId: choiceId })
           : applyChoice(current, choiceId);
         if (next === current) return;
         saveAndOpen(next);

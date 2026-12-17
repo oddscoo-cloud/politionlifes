@@ -1,5 +1,6 @@
+import { decideAgenda, enterMonth, termCard } from './government';
 import { valleyCard, afterValleyTurn } from './valley';
-import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
+import { campaignScenarios } from '../data/scenarios';
 import { promiseOptions } from '../data/promises';
 import { countries, type CountryId } from '../data/countries';
 import type { Candidate, Choice, GameState, GameStateV2, GroupId, JournalEntry, Phase, PledgeId, StatId } from './types';
@@ -96,11 +97,16 @@ export function createValleyCampaign(candidate: Candidate, pledges: readonly Ple
     answerOrder: [...choices.slice(base.answerOffset), ...choices.slice(0, base.answerOffset)].map(c => c.id) };
 }
 
+export function createGovernmentCampaign(candidate: Candidate, pledges: readonly PledgeId[], seed: number): GameStateV2 {
+  const base = createValleyCampaign(candidate, pledges, seed);
+  return { ...base, flags: { ...base.flags, government: true } };
+}
+
 export function currentScenario(state: GameState) {
   if (state.version === 2 && state.flags.valleyStory && state.phase === 'campaign')
     return valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);
   if (state.phase === 'campaign') return campaignScenarios[state.month];
-  if (state.phase === 'presidency') return presidencyScenarios[state.month % presidencyScenarios.length];
+  if (state.phase === 'presidency') return termCard(state.month, state.version === 2 && !!state.flags.government);
   return undefined;
 }
 
@@ -132,6 +138,10 @@ function applyChoiceInternal(state: GameState, choiceId: string): GameState {
   const choice = scenario?.choices.find(({ id }) => id === choiceId);
   if (!scenario || !choice) throw new InvalidGameActionError('Выбранного решения нет в текущем событии.');
 
+  if (state.version === 2 && state.flags.government && (state.step !== 'choice'
+    || state.stats.budget + (choice.changes.budget ?? 0) < 0)) {
+    throw new InvalidGameActionError('Сначала решите повестку и проверьте бюджет.');
+  }
   const stats = { ...state.stats };
   for (const [key, delta] of Object.entries(choice.changes) as [StatId, number][]) {
     stats[key] = clamp(stats[key] + delta);
@@ -142,7 +152,7 @@ function applyChoiceInternal(state: GameState, choiceId: string): GameState {
   }
   const promises = state.promises.map((promise) => ({
     ...promise,
-    progress: state.phase === 'presidency' && promise.id === choice.promise
+    progress: state.phase === 'presidency' && (state.version === 1 || !state.flags.government) && promise.id === choice.promise
       ? clamp(promise.progress + (choice.promiseProgress ?? 1), 0, state.version === 1 ? 4 : 3)
       : promise.progress,
   }));
@@ -254,20 +264,22 @@ function finishV2(previous: GameStateV2, raw: GameState): GameStateV2 {
 
 export function beginTerm(state: GameState): GameState {
   const next = beginTermInternal(state);
-  return state.version === 2 ? afterValleyTurn(finishV2(state, next)) : next;
+  return state.version === 2 ? enterMonth(afterValleyTurn(finishV2(state, next))) : next;
 }
 
 export function applyChoice(state: GameState, choiceId: string): GameState {
   const next = applyChoiceInternal(state, choiceId);
-  return state.version === 2 ? afterValleyTurn(finishV2(state, next)) : next;
+  return state.version === 2 ? enterMonth(afterValleyTurn(finishV2(state, next))) : next;
 }
 
 export type GameCommand =
+  | { readonly kind: 'agenda'; readonly expectedRevision: number; readonly id: string }
   | { readonly kind: 'choose'; readonly expectedRevision: number; readonly cardId: string; readonly answerId: string }
   | { readonly kind: 'beginTerm'; readonly expectedRevision: number };
 
 export function dispatchCommand(state: GameStateV2, command: GameCommand): GameStateV2 {
   if (state.revision !== command.expectedRevision) return state;
+  if (command.kind === 'agenda') return decideAgenda(state, command.id);
   if (command.kind === 'beginTerm') {
     if (state.phase !== 'election' || state.step !== 'report' || state.electionScore === null
       || !electionWon(state, state.electionScore)) return state;
@@ -276,6 +288,7 @@ export function dispatchCommand(state: GameStateV2, command: GameCommand): GameS
   if (state.step !== 'choice' || (state.phase !== 'campaign' && state.phase !== 'presidency')
     || state.activeCardId !== command.cardId || !state.answerOrder.includes(command.answerId)
     || !choiceById(state, command.answerId)) return state;
+  if (state.flags.government && state.stats.budget + (choiceById(state, command.answerId)?.changes.budget ?? 0) < 0) return state;
   return applyChoice(state, command.answerId) as GameStateV2;
 }
 
