@@ -4,7 +4,14 @@ import { agendaOptions, availableVotes } from '../sim/government';
 import { routeOpen, routePrice } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
 import type { CountryId } from '../data/countries';
-import { choiceById, currentScenario, electionScore, electionThreshold, electionWon, phaseLabel } from '../sim/game';
+import {
+  choiceById,
+  currentScenario,
+  electionScore,
+  electionThreshold,
+  electionWon,
+  phaseLabel,
+} from '../sim/game';
 import { electionComponents, electionTrace } from '../sim/election';
 import type { GameState, GroupId, JournalEntry, PledgeId, StatId } from '../sim/types';
 import { actionButton, el } from './dom';
@@ -47,38 +54,76 @@ interface HomeActions {
   readonly restoreV2?: () => void;
 }
 
-export function homeScreen(saved: readonly GameState[], actions: HomeActions, warnings: readonly string[] = []): HTMLElement {
+export function homeScreen(
+  saved: readonly GameState[],
+  actions: HomeActions,
+  warnings: readonly string[] = []
+): HTMLElement {
   const page = el('section', 'landing page-shell');
   const intro = el('div', 'landing-copy');
   intro.append(
     el('p', 'eyebrow', 'ИНТЕРАКТИВНАЯ ПОЛИТИЧЕСКАЯ ДРАМА'),
     el('h1', 'display-title', 'Страна — это не показатель. Это люди.'),
-    el('p', 'lede', 'Одна кампания. Один срок. Принимайте решения, находите компромиссы и наблюдайте, как последствия меняют жизни людей.'),
+    el(
+      'p',
+      'lede',
+      'Одна кампания. Один срок. Принимайте решения, находите компромиссы и наблюдайте, как последствия меняют жизни людей.'
+    )
   );
   const buttons = el('div', 'button-row');
-  buttons.append(actionButton(saved.length ? 'Начать новую кампанию' : 'Начать кампанию', actions.start, 'button button-primary'));
+  buttons.append(
+    actionButton(
+      saved.length ? 'Начать новую кампанию' : 'Начать кампанию',
+      actions.start,
+      'button button-primary'
+    )
+  );
   for (const game of saved) {
-    buttons.append(actionButton(`Продолжить V${game.version} · ${game.candidate.name}`, () => actions.continueGame(game.version), 'button button-secondary'));
+    buttons.append(
+      actionButton(
+        `Продолжить V${game.version} · ${game.candidate.name}`,
+        () => actions.continueGame(game.version),
+        'button button-secondary'
+      )
+    );
   }
   intro.append(buttons);
-  const savedRun=saved.find(g=>g.version===2 && g.phase==='presidency');
-  if(savedRun && savedRun.version===2) {
-    const issue=savedRun.step==='agenda'?'Повестка квартала':currentScenario(savedRun)?.title;
-    const pending=savedRun.pending[0];
-    intro.append(el('p','helper','Месяц '+(savedRun.month+1)+' · '+issue+' · Резерв '+savedRun.stats.budget+
-      (routeOpen(savedRun)?' · Вера ждёт рейс до конца месяца 6.':pending?' · Продолжение в месяце '+(pending.dueTurn-6):'')));
+  const savedRun = saved.find((g) => g.version === 2 && g.phase === 'presidency');
+  if (savedRun && savedRun.version === 2) {
+    const issue = savedRun.step === 'agenda' ? 'Повестка квартала' : currentScenario(savedRun)?.title;
+    const pending = savedRun.pending[0];
+    intro.append(
+      el(
+        'p',
+        'helper',
+        'Месяц ' +
+          (savedRun.month + 1) +
+          ' · ' +
+          issue +
+          ' · Резерв ' +
+          savedRun.stats.budget +
+          (routeOpen(savedRun)
+            ? ' · Вера ждёт рейс до конца месяца 6.'
+            : pending
+              ? ' · Продолжение в месяце ' + (pending.dueTurn - 6)
+              : '')
+      )
+    );
   }
-  const runs=el('details','term-archive',el('summary','','Мои сроки · '+actions.archive.length));
-  for(const line of actions.archive) runs.append(el('p','',line));
-  if(actions.archive.length) runs.append(actionButton('Очистить архив',actions.erase,'button button-secondary'));
-  else runs.append(el('p','','Здесь появятся итоги десяти последних сроков.'));
+  const runs = el('details', 'term-archive', el('summary', '', 'Мои сроки · ' + actions.archive.length));
+  for (const line of actions.archive) runs.append(el('p', '', line));
+  if (actions.archive.length)
+    runs.append(actionButton('Очистить архив', actions.erase, 'button button-secondary'));
+  else runs.append(el('p', '', 'Здесь появятся итоги десяти последних сроков.'));
   intro.append(runs);
   if (warnings.length) {
     const warning = el('div', 'note-card note-warning');
     warning.setAttribute('role', 'alert');
     for (const message of warnings) warning.append(el('p', '', message));
-    if (actions.retrySaves) warning.append(actionButton('Повторить чтение', actions.retrySaves, 'button button-secondary'));
-    if (actions.restoreV2) warning.append(actionButton('Восстановить резерв V2', actions.restoreV2, 'button button-secondary'));
+    if (actions.retrySaves)
+      warning.append(actionButton('Повторить чтение', actions.retrySaves, 'button button-secondary'));
+    if (actions.restoreV2)
+      warning.append(actionButton('Восстановить резерв V2', actions.restoreV2, 'button button-secondary'));
     intro.append(warning);
   }
 
@@ -87,41 +132,67 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
   art.append(
     el('span', 'orbit orbit-one'),
     el('span', 'orbit orbit-two'),
-    el('div', 'art-seal',
+    el(
+      'div',
+      'art-seal',
       el('span', 'seal-node seal-top'),
       el('span', 'seal-node seal-left'),
       el('span', 'seal-node seal-right'),
-      el('span', 'seal-center', 'Г')),
-    el('p', 'art-caption', 'ГРАЖДАНЕ · ПАРЛАМЕНТ · ПРЕЗИДЕНТ'),
+      el('span', 'seal-center', 'Г')
+    ),
+    el('p', 'art-caption', 'ГРАЖДАНЕ · ПАРЛАМЕНТ · ПРЕЗИДЕНТ')
   );
   page.append(intro, art);
 
   const footer = el('div', 'landing-footer');
   footer.append(
-    el('article', 'note-card',
+    el(
+      'article',
+      'note-card',
       el('span', 'note-number', '01'),
-      el('div', '',
+      el(
+        'div',
+        '',
         el('h2', '', 'Кампания и выборы'),
-        el('p', '', 'Шесть месяцев, три главных обещания и разные группы избирателей.')),
+        el('p', '', 'Шесть месяцев, три главных обещания и разные группы избирателей.')
+      )
     ),
-    el('article', 'note-card',
+    el(
+      'article',
+      'note-card',
       el('span', 'note-number', '02'),
-      el('div', '',
+      el(
+        'div',
+        '',
         el('h2', '', 'Один президентский срок'),
-        el('p', '', 'Сорок восемь решений, парламентские переговоры и последствия, которые не всегда видны сразу.')),
+        el('p', '', 'Сорок восемь решений, парламентские переговоры и последствия, которые не всегда видны сразу.')
+      )
     ),
-    el('article', 'note-card note-warning',
+    el(
+      'article',
+      'note-card note-warning',
       el('span', 'note-number', '03'),
-      el('div', '',
+      el(
+        'div',
+        '',
         el('h2', '', 'О чём эта игра'),
-        el('p', '', 'Вымышленная страна. Есть темы политических конфликтов, кризисов и общественного недовольства.')),
-    ),
+        el(
+          'p',
+          '',
+          'Вымышленная страна. Есть темы политических конфликтов, кризисов и общественного недовольства.'
+        )
+      )
+    )
   );
   page.append(footer);
   const howTo = el('details', 'how-to');
   howTo.append(
     el('summary', '', 'Как играть'),
-    el('p', '', 'Основное решение завершает месяц. В начале квартала сначала выберите одно действие правительства. Игра сохраняется после каждого решения в этом браузере. Следите за поддержкой разных групп, доверием, бюджетом и отношениями с парламентом. У решений нет универсально правильного ответа.'),
+    el(
+      'p',
+      '',
+      'Основное решение завершает месяц. В начале квартала сначала выберите одно действие правительства. Игра сохраняется после каждого решения в этом браузере. Следите за поддержкой разных групп, доверием, бюджетом и отношениями с парламентом. У решений нет универсально правильного ответа.'
+    )
   );
   page.append(howTo);
   return page;
@@ -129,14 +200,22 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
 
 export function candidateScreen(
   onBack: () => void,
-  onCreate: (candidate: { readonly name: string; readonly background: string }, pledges: readonly PledgeId[], countryId: Exclude<CountryId,'control'>) => void,
+  onCreate: (
+    candidate: { readonly name: string; readonly background: string },
+    pledges: readonly PledgeId[],
+    countryId: Exclude<CountryId, 'control'>
+  ) => void
 ): HTMLElement {
   const page = el('section', 'page-shell setup-page');
   const heading = el('header', 'section-heading');
   heading.append(
     el('p', 'eyebrow', 'НОВАЯ ИСТОРИЯ'),
     el('h1', '', 'Кто поведёт кампанию?'),
-    el('p', 'lede', 'Биография задаёт контекст, но не предопределяет победу. Выберите три обещания, которые станут основой программы.'),
+    el(
+      'p',
+      'lede',
+      'Биография задаёт контекст, но не предопределяет победу. Выберите три обещания, которые станут основой программы.'
+    )
   );
   const form = el('form', 'candidate-form');
   const nameLabel = el('label', 'field-label', 'Имя кандидата');
@@ -146,17 +225,21 @@ export function candidateScreen(
   nameInput.maxLength = 40;
   nameInput.placeholder = 'Например, Алекс Морено';
   nameLabel.append(nameInput);
-  const suggest = actionButton('Подобрать имя',()=>{
-    const names=['Ада Вест','Леон Март','Эмиль Рейн','Лина Ордо','Саша Вольт'];
-    nameInput.value=names[Math.floor(Math.random()*names.length)]!;
-    nameInput.focus();
-  },'button button-secondary');
+  const suggest = actionButton(
+    'Подобрать имя',
+    () => {
+      const names = ['Ада Вест', 'Леон Март', 'Эмиль Рейн', 'Лина Ордо', 'Саша Вольт'];
+      nameInput.value = names[Math.floor(Math.random() * names.length)]!;
+      nameInput.focus();
+    },
+    'button button-secondary'
+  );
 
   const backgroundLabel = el('label', 'field-label', 'Опыт до политики');
   const background = el('select', 'text-input');
   background.name = 'background';
   for (const option of ['Мэр города', 'Юрист', 'Врач', 'Предприниматель', 'Общественный деятель']) {
-    background.add(new Option(option+' · '+careers[option], option));
+    background.add(new Option(option + ' · ' + careers[option], option));
   }
   backgroundLabel.append(background);
   const countryLabel = el('label', 'field-label', 'Профиль страны');
@@ -170,7 +253,11 @@ export function candidateScreen(
   fieldset.append(el('legend', '', 'Три главных обещания'));
   const checks: HTMLInputElement[] = [];
   const order: PledgeId[] = [];
-  const priority = el('p', 'helper', 'Первое выбранное обещание станет главным. Снимите отметку, чтобы изменить порядок.');
+  const priority = el(
+    'p',
+    'helper',
+    'Первое выбранное обещание станет главным. Снимите отметку, чтобы изменить порядок.'
+  );
   fieldset.append(priority);
   for (const promise of promiseOptions) {
     const label = el('label', 'promise-option');
@@ -180,16 +267,21 @@ export function candidateScreen(
     input.addEventListener('change', () => {
       if (input.checked) order.push(promise.id);
       else order.splice(order.indexOf(promise.id), 1);
-      if (order.length) priority.textContent = 'Главная цель — ' + promiseOptions.find(p => p.id === order[0])!.title + '. Снимите отметку, чтобы изменить порядок.';
+      if (order.length)
+        priority.textContent =
+          'Главная цель — ' +
+          promiseOptions.find((p) => p.id === order[0])!.title +
+          '. Снимите отметку, чтобы изменить порядок.';
       else priority.textContent = 'Первое выбранное обещание станет главным.';
       const selectedCount = checks.filter((check) => check.checked).length;
       for (const check of checks) check.disabled = !check.checked && selectedCount >= 3;
       label.classList.toggle('selected', input.checked);
     });
     checks.push(input);
-    label.append(input, el('span', 'promise-option-copy',
-      el('strong', '', promise.title),
-      el('small', '', promise.group)));
+    label.append(
+      input,
+      el('span', 'promise-option-copy', el('strong', '', promise.title), el('small', '', promise.group))
+    );
     fieldset.append(label);
   }
   const formError = el('p', 'form-error');
@@ -199,10 +291,14 @@ export function candidateScreen(
   const submit = el('button', 'button button-primary', 'Начать кампанию');
   submit.type = 'submit';
   buttons.append(submit);
-  const ready = actionButton('Выбрать медицину, работу и регионы',()=>{
-    for(const check of checks) if(check.checked) check.click();
-    for(const check of checks) if(['health','jobs','regions'].includes(check.value)) check.click();
-  },'button button-secondary');
+  const ready = actionButton(
+    'Выбрать медицину, работу и регионы',
+    () => {
+      for (const check of checks) if (check.checked) check.click();
+      for (const check of checks) if (['health', 'jobs', 'regions'].includes(check.value)) check.click();
+    },
+    'button button-secondary'
+  );
   form.append(nameLabel, suggest, backgroundLabel, countryLabel, ready, fieldset, formError, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -217,7 +313,11 @@ export function candidateScreen(
       return;
     }
     formError.textContent = '';
-    onCreate({ name: nameInput.value, background: background.value }, order, country.value as Exclude<CountryId,'control'>);
+    onCreate(
+      { name: nameInput.value, background: background.value },
+      order,
+      country.value as Exclude<CountryId, 'control'>
+    );
   });
   page.append(heading, form);
   nameInput.focus();
@@ -227,20 +327,30 @@ export function candidateScreen(
 export function dashboardScreen(
   state: GameState,
   onChoose: (choiceId: string) => void,
-  onHome: () => void,
+  onHome: () => void
 ): HTMLElement {
   const page = el('section', 'page-shell game-page');
   const campaign = state.phase === 'campaign';
   const completedMonths = campaign ? state.month : state.month;
   const totalMonths = campaign ? 6 : 48;
   const currentMonth = campaign ? state.month + 1 : state.month + 1;
-  const date = campaign ? `МЕСЯЦ ${currentMonth} / 6`
+  const date = campaign
+    ? `МЕСЯЦ ${currentMonth} / 6`
     : `ГОД ${Math.floor(state.month / 12) + 1} · МЕСЯЦ ${(state.month % 12) + 1} / 48`;
   const top = el('header', 'game-header');
   const titleGroup = el('div', '');
-  titleGroup.append(el('p', 'eyebrow', `${phaseLabel(state.phase)} · ${date}`),
-    el('h1', '', `${state.candidate.name} · ${state.candidate.background}`));
-  if (campaign) titleGroup.append(el('p', 'helper', `Число поддержки: ${electionScore(state.stats, state.groups)} · порог победы: ${electionThreshold(state)}`));
+  titleGroup.append(
+    el('p', 'eyebrow', `${phaseLabel(state.phase)} · ${date}`),
+    el('h1', '', `${state.candidate.name} · ${state.candidate.background}`)
+  );
+  if (campaign)
+    titleGroup.append(
+      el(
+        'p',
+        'helper',
+        `Число поддержки: ${electionScore(state.stats, state.groups)} · порог победы: ${electionThreshold(state)}`
+      )
+    );
   const progress = el('div', 'phase-progress');
   progress.setAttribute('role', 'progressbar');
   progress.setAttribute('aria-label', campaign ? 'Ход кампании' : 'Ход президентского срока');
@@ -279,24 +389,42 @@ export function dashboardScreen(
     const agenda = state.version === 2 && state.step === 'agenda';
     const eventCard = el('section', 'event-card');
     const eventHeader = el('header', 'event-header');
-    eventHeader.append(el('p', 'eyebrow', agenda ? 'КВАРТАЛ ' + (1 + state.month / 3) + ' ИЗ 16' : campaign ? 'ПОВЕСТКА КАМПАНИИ' : 'РЕШЕНИЕ МЕСЯЦА'),
-      el('span', 'event-mark', '✳'));
+    eventHeader.append(
+      el(
+        'p',
+        'eyebrow',
+        agenda ? 'КВАРТАЛ ' + (1 + state.month / 3) + ' ИЗ 16' : campaign ? 'ПОВЕСТКА КАМПАНИИ' : 'РЕШЕНИЕ МЕСЯЦА'
+      ),
+      el('span', 'event-mark', '✳')
+    );
     eventCard.append(
       eventHeader,
       el('h2', '', agenda ? 'Повестка правительства' : scenario.title),
-      el('p', 'event-description', agenda
-        ? `Резерв ${state.stats.budget} · Голоса ${availableVotes(state)} из 52. Выберите одно действие, затем решите вопрос месяца.`
-        : scenario.description),
-      el('p', 'choice-prompt', agenda ? 'Пилот → Закон → Внедрение' : 'Как поступить? Решение вступит в силу после нажатия.'),
+      el(
+        'p',
+        'event-description',
+        agenda
+          ? `Резерв ${state.stats.budget} · Голоса ${availableVotes(state)} из 52. Выберите одно действие, затем решите вопрос месяца.`
+          : scenario.description
+      ),
+      el(
+        'p',
+        'choice-prompt',
+        agenda ? 'Пилот → Закон → Внедрение' : 'Как поступить? Решение вступит в силу после нажатия.'
+      )
     );
     if (state.version === 2 && state.flags.valleyStory) {
       const news = el('div', 'note-card');
       news.setAttribute('aria-live', 'polite');
-      const recent = state.history.filter(entry => entry.turn >= (campaign ? state.month : Math.max(7, state.month + 6))
-        && (entry.kind === 'effect' || (entry.kind === 'choice' && entry.turn !== 6)));
+      const recent = state.history.filter(
+        (entry) =>
+          entry.turn >= (campaign ? state.month : Math.max(7, state.month + 6)) &&
+          (entry.kind === 'effect' || (entry.kind === 'choice' && entry.turn !== 6))
+      );
       for (const entry of recent) {
         news.append(el('p', '', entry.detail));
-        if (Object.values(entry.actualDelta).some(Boolean)) news.append(el('small', '', formatDelta(entry.actualDelta)));
+        if (Object.values(entry.actualDelta).some(Boolean))
+          news.append(el('small', '', formatDelta(entry.actualDelta)));
       }
       if (!campaign && state.month === 0) {
         const bonuses = [
@@ -312,29 +440,54 @@ export function dashboardScreen(
       if (routeOpen(state)) {
         const cost = routePrice(state);
         news.append(el('p', '', 'До конца месяца 6 · за просрочку доверие −5, регионы −6.'));
-        const pay = actionButton('Запустить рейс · −' + cost + ' бюджета · без траты хода', () => onChoose('fund-route'), 'button button-secondary');
+        const pay = actionButton(
+          'Запустить рейс · −' + cost + ' бюджета · без траты хода',
+          () => onChoose('fund-route'),
+          'button button-secondary'
+        );
         pay.disabled = state.stats.budget < cost;
         news.append(pay);
       }
       if (state.flags.government) {
         const turn = campaign ? state.month + 1 : state.month + 7;
-        const recurring=state.flags.deck && !campaign && state.month<45 ? state.promises.filter(p=>p.progress>0).length : 0;
-        if (agenda && state.flags.deck) news.append(el('p','','Каждая начатая программа стоит 1 за квартал со следующего квартала. При дефиците падают доверие и услуги.'));
-        const due = recurring + state.obligations.filter(o => o.dueTurn <= turn + 3).reduce((sum,o) => sum + o.cost, 0);
-        if (due) news.append(el('p', '', (campaign ? 'При победе в первый месяц срока · ' : 'Обязательные платежи в следующие три месяца · ') + due));
+        const recurring =
+          state.flags.deck && !campaign && state.month < 45
+            ? state.promises.filter((p) => p.progress > 0).length
+            : 0;
+        if (agenda && state.flags.deck)
+          news.append(
+            el(
+              'p',
+              '',
+              'Каждая начатая программа стоит 1 за квартал со следующего квартала. При дефиците падают доверие и услуги.'
+            )
+          );
+        const due =
+          recurring + state.obligations.filter((o) => o.dueTurn <= turn + 3).reduce((sum, o) => sum + o.cost, 0);
+        if (due)
+          news.append(
+            el(
+              'p',
+              '',
+              (campaign
+                ? 'При победе в первый месяц срока · '
+                : 'Обязательные платежи в следующие три месяца · ') + due
+            )
+          );
       }
       if (!campaign && state.flags.deck) {
-        for (const warning of warnings(state)) news.append(el('p','',warning));
-        if (!state.flags.skillUsed) news.append(el('small','', 'Один раз за срок · '+careers[state.backgroundId]));
+        for (const warning of warnings(state)) news.append(el('p', '', warning));
+        if (!state.flags.skillUsed)
+          news.append(el('small', '', 'Один раз за срок · ' + careers[state.backgroundId]));
       }
-      if (agenda && state.month>0 && state.month%12===0)
-        news.prepend(el('strong','',yearly(state)));
+      if (agenda && state.month > 0 && state.month % 12 === 0) news.prepend(el('strong', '', yearly(state)));
       if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
     }
     const choices = el('div', 'choice-list');
-    const orderedChoices = state.version === 2
-      ? state.answerOrder.map((id) => scenario.choices.find((choice) => choice.id === id)!).filter(Boolean)
-      : scenario.choices;
+    const orderedChoices =
+      state.version === 2
+        ? state.answerOrder.map((id) => scenario.choices.find((choice) => choice.id === id)!).filter(Boolean)
+        : scenario.choices;
     if (agenda) {
       const visits = el('details', 'agenda-visits');
       visits.append(el('summary', '', 'Выездная приёмная · выбрать группу'));
@@ -344,28 +497,45 @@ export function dashboardScreen(
         const button = actionButton('', () => onChoose(option.id), 'agenda-option');
         button.disabled = option.cost > state.stats.budget;
         const impact = formatDelta(option.delta).replace('Фактические изменения: ', '');
-        button.append(el('strong', '', option.title), el('small', '',
-          (option.cost ? 'Расход ' + option.cost + ' · ' : '') + impact +
-          (button.disabled ? ' · Не хватает средств. Пересмотрите льготы.' : '')));
+        button.append(
+          el('strong', '', option.title),
+          el(
+            'small',
+            '',
+            (option.cost ? 'Расход ' + option.cost + ' · ' : '') +
+              impact +
+              (button.disabled ? ' · Не хватает средств. Пересмотрите льготы.' : '')
+          )
+        );
         (option.id.startsWith('visit-') ? visitList : choices).append(button);
       }
       choices.insertBefore(visits, choices.lastChild);
-    } else for (const [index, choice] of orderedChoices.entries()) {
-      const button = actionButton('', () => onChoose(choice.id), 'choice-card');
-      button.append(
-        el('span', 'choice-index', String(index + 1).padStart(2, '0')),
-        el('span', 'choice-copy',
-          el('strong', '', choice.title),
-          el('span', '', choice.detail),
-          choiceEffects(choice)),
-        el('span', 'choice-arrow', '→'),
-      );
-      if (state.version === 2 && state.flags.government && state.stats.budget + (choice.changes.budget ?? 0) < 0) {
-        button.disabled = true;
-        button.querySelector('.choice-copy')?.append(el('small', '', 'Недостаточно средств. Пополните резерв в следующем квартале.'));
+    } else
+      for (const [index, choice] of orderedChoices.entries()) {
+        const button = actionButton('', () => onChoose(choice.id), 'choice-card');
+        button.append(
+          el('span', 'choice-index', String(index + 1).padStart(2, '0')),
+          el(
+            'span',
+            'choice-copy',
+            el('strong', '', choice.title),
+            el('span', '', choice.detail),
+            choiceEffects(choice)
+          ),
+          el('span', 'choice-arrow', '→')
+        );
+        if (
+          state.version === 2 &&
+          state.flags.government &&
+          state.stats.budget + (choice.changes.budget ?? 0) < 0
+        ) {
+          button.disabled = true;
+          button
+            .querySelector('.choice-copy')
+            ?.append(el('small', '', 'Недостаточно средств. Пополните резерв в следующем квартале.'));
+        }
+        choices.append(button);
       }
-      choices.append(button);
-    }
     eventCard.append(choices);
     mainColumn.append(metrics, eventCard);
   }
@@ -388,15 +558,31 @@ export function dashboardScreen(
   const promises = el('section', 'rail-card promise-status');
   promises.append(el('p', 'eyebrow', 'ОБЕЩАНИЯ'), el('h2', '', 'Программа'));
   if (state.version === 2 && state.flags.government) {
-    promises.append(el('p', 'helper', 'Главная цель — ' + state.promises[0]!.title + '. К концу года 1 нужен пилот (иначе доверие −3), года 2 — закон (иначе поддержка −4). Внедрение к концу года 3 даст +4 доверия.'));
+    promises.append(
+      el(
+        'p',
+        'helper',
+        'Главная цель — ' +
+          state.promises[0]!.title +
+          '. К концу года 1 нужен пилот (иначе доверие −3), года 2 — закон (иначе поддержка −4). Внедрение к концу года 3 даст +4 доверия.'
+      )
+    );
   }
   for (const promise of state.promises) {
     const row = el('div', 'promise-status-row');
     row.append(
-      el('div', 'promise-title-row',
+      el(
+        'div',
+        'promise-title-row',
         el('span', '', promise.title),
-        el('small', '', state.version === 2 && state.flags.government
-          ? ['Обещано','Пилот','Закон','Внедрено'][promise.progress]! : promiseStatus(promise.progress))),
+        el(
+          'small',
+          '',
+          state.version === 2 && state.flags.government
+            ? ['Обещано', 'Пилот', 'Закон', 'Внедрено'][promise.progress]!
+            : promiseStatus(promise.progress)
+        )
+      )
     );
     const bar = el('div', 'meter meter-small');
     const fill = el('span');
@@ -407,28 +593,26 @@ export function dashboardScreen(
   }
 
   const journal = el('section', 'rail-card journal-card');
-  journal.append(
-    el('p', 'eyebrow', 'ХРОНИКА'),
-    el('h2', '', 'Недавние решения'),
-  );
+  journal.append(el('p', 'eyebrow', 'ХРОНИКА'), el('h2', '', 'Недавние решения'));
   const recent = state.history.slice(-5).reverse();
   for (const entry of recent) {
     const item = el('article', 'journal-entry');
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
-      item.id='record-'+journalEntry.id;
-      if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect') item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
+      item.id = 'record-' + journalEntry.id;
+      if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect')
+        item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
     }
     journal.append(item);
   }
-  if (state.version===2 && state.flags.deck && !campaign) {
+  if (state.version === 2 && state.flags.deck && !campaign) {
     for (const group of groupDetails) {
-      const memories=state.causes.filter(c=>c.turn>6 && c.actualDelta[group.id]).slice(-3);
-      if(!memories.length) continue;
-      const person=el('details','helper');
-      person.append(el('summary','',witnesses[group.id]+' · отношение '+(state.people[group.id]??0)));
-      for(const m of memories) person.append(el('p','',m.title+' · '+m.detail));
+      const memories = state.causes.filter((c) => c.turn > 6 && c.actualDelta[group.id]).slice(-3);
+      if (!memories.length) continue;
+      const person = el('details', 'helper');
+      person.append(el('summary', '', witnesses[group.id] + ' · отношение ' + (state.people[group.id] ?? 0)));
+      for (const m of memories) person.append(el('p', '', m.title + ' · ' + m.detail));
       groups.append(person);
     }
   }
@@ -447,37 +631,58 @@ export function electionScreen(state: GameState, onContinue: () => void): HTMLEl
     el('p', 'eyebrow', 'ВЫБОРЫ · РЕЗУЛЬТАТ'),
     el('div', 'result-symbol', won ? '✓' : '—'),
     el('h1', '', won ? `${state.candidate.name}, вы избраны` : 'Кампания завершена'),
-    el('p', 'lede', won
-      ? 'Избиратели дали вам мандат на один срок. Теперь каждое решение потребует времени, ресурсов и поддержки парламента.'
-      : 'Поддержки оказалось недостаточно. Хроника показывает, какие решения повлияли на результат.'),
+    el(
+      'p',
+      'lede',
+      won
+        ? 'Избиратели дали вам мандат на один срок. Теперь каждое решение потребует времени, ресурсов и поддержки парламента.'
+        : 'Поддержки оказалось недостаточно. Хроника показывает, какие решения повлияли на результат.'
+    )
   );
   const scoreLine = el('div', 'score-line');
-  scoreLine.append(el('span', '', `Число поддержки · порог ${electionThreshold(state)}`), el('strong', '', `${score} / 100`));
+  scoreLine.append(
+    el('span', '', `Число поддержки · порог ${electionThreshold(state)}`),
+    el('strong', '', `${score} / 100`)
+  );
   const scoreBar = el('div', 'meter score-meter');
   const scoreFill = el('span');
   scoreFill.style.width = `${score}%`;
   scoreBar.append(scoreFill);
   card.append(scoreLine, scoreBar);
   card.append(electionBreakdown(state));
-  card.append(actionButton(won ? 'Начать президентский срок' : 'Начать новую кампанию', onContinue, 'button button-primary'));
+  card.append(
+    actionButton(won ? 'Начать президентский срок' : 'Начать новую кампанию', onContinue, 'button button-primary')
+  );
   page.append(card);
   return page;
 }
 
-export function endingScreen(state: GameState, onNewGame: () => void, home:()=>void, replay:(different:boolean)=>void): HTMLElement {
+export function endingScreen(
+  state: GameState,
+  onNewGame: () => void,
+  home: () => void,
+  replay: (different: boolean) => void
+): HTMLElement {
   const defeated = state.phase === 'defeated';
   const page = el('section', 'page-shell ending-page');
   const heading = el('header', 'section-heading');
   heading.append(
     el('p', 'eyebrow', defeated ? 'ИТОГ КАМПАНИИ' : 'ИТОГ ПРЕЗИДЕНТСКОГО СРОКА'),
     el('h1', '', defeated ? 'Одна история завершилась' : 'Срок завершён. Последствия остались.'),
-    el('p', 'lede', defeated
-      ? `${state.candidate.name} не получил мандат. Вот что запомнила страна.`
-      : 'Нет единого балла за президентство: у разных людей остались разные воспоминания.'),
+    el(
+      'p',
+      'lede',
+      defeated
+        ? `${state.candidate.name} не получил мандат. Вот что запомнила страна.`
+        : 'Нет единого балла за президентство: у разных людей остались разные воспоминания.'
+    )
   );
-  if (defeated && state.electionScore !== null) heading.append(el('p', 'helper',
-    `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`));
-  if (defeated && state.version === 2 && state.flags.valleyStory) heading.append(el('p', 'helper', state.history.at(-1)!.detail));
+  if (defeated && state.electionScore !== null)
+    heading.append(
+      el('p', 'helper', `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`)
+    );
+  if (defeated && state.version === 2 && state.flags.valleyStory)
+    heading.append(el('p', 'helper', state.history.at(-1)!.detail));
   if (defeated) heading.append(electionBreakdown(state));
   const summary = el('div', 'ending-grid');
   const stats = el('section', 'rail-card');
@@ -491,9 +696,11 @@ export function endingScreen(state: GameState, onNewGame: () => void, home:()=>v
   pledges.append(el('p', 'eyebrow', 'ОБЕЩАНИЯ'), el('h2', '', 'Что стало с программой'));
   for (const promise of state.promises) {
     const row = el('article', 'ending-pledge');
-    row.append(el('strong', '', promise.title),
+    row.append(
+      el('strong', '', promise.title),
       el('span', 'promise-pill', promiseStatus(promise.progress)),
-      el('p', '', `${promise.progress} из 3 шагов отражены в решениях.`));
+      el('p', '', `${promise.progress} из 3 шагов отражены в решениях.`)
+    );
     pledges.append(row);
   }
   summary.append(stats, pledges);
@@ -504,54 +711,89 @@ export function endingScreen(state: GameState, onNewGame: () => void, home:()=>v
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
-      item.id='record-'+journalEntry.id;
-      if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect') item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
+      item.id = 'record-' + journalEntry.id;
+      if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect')
+        item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
     }
     timeline.append(item);
   }
-  const controls=el('div','button-row',actionButton('Новая кампания', onNewGame, 'button button-primary'));
-  if(state.version===2 && state.flags.deck) {
-    if(!defeated){
-      const result=legacy(state);
-      heading.querySelector('h1')!.textContent=result.headline;
-      heading.querySelector('.lede')!.textContent='Выполнено '+result.done+' из 3 · Доверие '+state.stats.trust+' · Резерв '+state.stats.budget+' · Разрыв поддержки '+result.gap;
-      const project=[...state.promises].sort((a,b)=>b.progress-a.progress)[0]!;
-      for(const text of [...result.signs.slice(1),...result.badges]) heading.append(el('span','promise-pill',text));
-      const group=groupDetails.find(g=>g.id===result.weakest)!;
-      const witness=state.history.filter(e=>e.id.startsWith('letter')).at(-1);
-      const facts=[
-        [project.title+' · '+project.progress+'/3',state.history.filter(e=>e.promiseDelta?.[project.id]).at(-1)],
-        [group.title+' · '+result.before+' → '+result.after,state.history.filter(e=>e.actualDelta[group.id]).at(-1)],
-        [witness?.text,witness],
+  const controls = el('div', 'button-row', actionButton('Новая кампания', onNewGame, 'button button-primary'));
+  if (state.version === 2 && state.flags.deck) {
+    if (!defeated) {
+      const result = legacy(state);
+      heading.querySelector('h1')!.textContent = result.headline;
+      heading.querySelector('.lede')!.textContent =
+        'Выполнено ' +
+        result.done +
+        ' из 3 · Доверие ' +
+        state.stats.trust +
+        ' · Резерв ' +
+        state.stats.budget +
+        ' · Разрыв поддержки ' +
+        result.gap;
+      const project = [...state.promises].sort((a, b) => b.progress - a.progress)[0]!;
+      for (const text of [...result.signs.slice(1), ...result.badges])
+        heading.append(el('span', 'promise-pill', text));
+      const group = groupDetails.find((g) => g.id === result.weakest)!;
+      const witness = state.history.filter((e) => e.id.startsWith('letter')).at(-1);
+      const facts = [
+        [
+          project.title + ' · ' + project.progress + '/3',
+          state.history.filter((e) => e.promiseDelta?.[project.id]).at(-1),
+        ],
+        [
+          group.title + ' · ' + result.before + ' → ' + result.after,
+          state.history.filter((e) => e.actualDelta[group.id]).at(-1),
+        ],
+        [witness?.text, witness],
       ] as const;
-      for(const [text,entry] of facts) if(text) {
-        const link=el('a','legacy-link',text);
-        if(entry)link.href='#record-'+entry.id;
-        heading.append(link);
-      }
-      if(state.invitation) heading.append(el('p','helper','Остался открытым вопрос о компенсации после решения «'+state.invitation.title+'».'));
+      for (const [text, entry] of facts)
+        if (text) {
+          const link = el('a', 'legacy-link', text);
+          if (entry) link.href = '#record-' + entry.id;
+          heading.append(link);
+        }
+      if (state.invitation)
+        heading.append(
+          el(
+            'p',
+            'helper',
+            'Остался открытым вопрос о компенсации после решения «' + state.invitation.title + '».'
+          )
+        );
     }
-    const alternative=state.causes[0]?.answerId==='route'?'начать с пятничного рейса':'сразу пообещать ежедневный рейс';
-    heading.append(el('p','lede','Что изменится, если в этот раз '+alternative+'?'));
-    controls.append(actionButton('Та же страна',()=>replay(false),'button button-secondary'),
-      actionButton('Другая судьба',()=>replay(true),'button button-secondary'));
+    const alternative =
+      state.causes[0]?.answerId === 'route' ? 'начать с пятничного рейса' : 'сразу пообещать ежедневный рейс';
+    heading.append(el('p', 'lede', 'Что изменится, если в этот раз ' + alternative + '?'));
+    controls.append(
+      actionButton('Та же страна', () => replay(false), 'button button-secondary'),
+      actionButton('Другая судьба', () => replay(true), 'button button-secondary')
+    );
   }
-  controls.append(actionButton('На главный экран',home,'button button-quiet'));
-  page.append(heading,controls, summary, timeline);
+  controls.append(actionButton('На главный экран', home, 'button button-quiet'));
+  page.append(heading, controls, summary, timeline);
   return page;
 }
 
-export function errorScreen(message: string, onRetry: () => void, onReset?: () => void, onRestore?: () => void, retryLabel = 'Повторить', onCancel?: () => void): HTMLElement {
+export function errorScreen(
+  message: string,
+  onRetry: () => void,
+  onReset?: () => void,
+  onRestore?: () => void,
+  retryLabel = 'Повторить',
+  onCancel?: () => void
+): HTMLElement {
   const page = el('section', 'page-shell error-page');
   const card = el('article', 'result-card result-loss');
   card.append(
     el('p', 'eyebrow', 'СОХРАНЕНИЕ НЕДОСТУПНО'),
     el('h1', '', 'Не удалось продолжить игру'),
     el('p', 'lede', message),
-    el('p', 'helper', 'Перед перезагрузкой убедитесь, что хотите продолжить с последней сохранённой позиции.'),
+    el('p', 'helper', 'Перед перезагрузкой убедитесь, что хотите продолжить с последней сохранённой позиции.')
   );
   const buttons = el('div', 'button-row', actionButton(retryLabel, onRetry, 'button button-secondary'));
-  if (onCancel) buttons.append(actionButton('Отменить ход и загрузить сохранение', onCancel, 'button button-quiet'));
+  if (onCancel)
+    buttons.append(actionButton('Отменить ход и загрузить сохранение', onCancel, 'button button-quiet'));
   if (onRestore) buttons.append(actionButton('Восстановить резерв V2', onRestore, 'button button-secondary'));
   if (onReset) buttons.append(actionButton('Удалить сохранение и начать', onReset, 'button button-primary'));
   card.append(buttons);
@@ -583,7 +825,10 @@ function promiseStatus(progress: number): string {
 }
 
 function formatDelta(delta: Partial<Readonly<Record<StatId | GroupId, number>>>): string {
-  const labels: Record<string, string> = { ...effectsLabels, ...Object.fromEntries(groupDetails.map(({ id, title }) => [id, title])) };
+  const labels: Record<string, string> = {
+    ...effectsLabels,
+    ...Object.fromEntries(groupDetails.map(({ id, title }) => [id, title])),
+  };
   const changes = Object.entries(delta).map(([id, value]) => `${labels[id]} ${value! > 0 ? '+' : ''}${value}`);
   return changes.length ? `Фактические изменения: ${changes.join(', ')}` : 'Показатели не изменились.';
 }
@@ -591,9 +836,17 @@ function formatDelta(delta: Partial<Readonly<Record<StatId | GroupId, number>>>)
 function electionBreakdown(state: GameState): HTMLElement {
   const section = el('section', 'helper');
   const parts = electionComponents(state.stats, state.groups);
-  section.append(el('p', '', `Вклады: поддержка ${parts.popularity.toFixed(2)}, доверие ${parts.trust.toFixed(2)}, институты ${parts.institutions.toFixed(2)}, группы ${parts.groups.toFixed(2)}. Сумма округляется один раз; это не процент голосов.`));
+  section.append(
+    el(
+      'p',
+      '',
+      `Вклады: поддержка ${parts.popularity.toFixed(2)}, доверие ${parts.trust.toFixed(2)}, институты ${parts.institutions.toFixed(2)}, группы ${parts.groups.toFixed(2)}. Сумма округляется один раз; это не процент голосов.`
+    )
+  );
   for (const { cause, before, after } of electionTrace(state)) {
-    section.append(el('p', '', `${cause.title}: ${before.toFixed(1)} → ${after.toFixed(1)} (${formatDelta(cause.actualDelta)})`));
+    section.append(
+      el('p', '', `${cause.title}: ${before.toFixed(1)} → ${after.toFixed(1)} (${formatDelta(cause.actualDelta)})`)
+    );
   }
   return section;
 }
