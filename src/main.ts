@@ -1,6 +1,6 @@
-import { beginTerm, applyChoice, createGame } from './sim/game';
+import { createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
-import { clearSave, readSave, writeSave } from './storage/save';
+import { SaveConflict, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
 import {
   candidateScreen,
@@ -15,7 +15,23 @@ import './ui/styles.css';
 const root = findApplicationRoot();
 initializeTheme();
 
+const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('v2') === '1';
+const target = preview ? 2 : 1;
+function start() {
+  if (slotErrors[target]) {
+    window.alert('Слот недоступен. Сначала восстановите данные.');
+    return;
+  }
+  if (saves.some(save => save.version === target) && !window.confirm(`Заменить сохранение V${target} новой кампанией?`)) return;
+  state = null;
+  screen = 'candidate';
+  render();
+}
+
 let state: GameState | null = null;
+let saves: GameState[] = [];
+let slotErrors: Partial<Record<1 | 2, string>> = {};
+let backupAvailable = false;
 let screen: 'home' | 'candidate' | 'game' = 'home';
 
 function render(): void {
@@ -25,25 +41,28 @@ function render(): void {
         screen = 'home';
         render();
       },
-      (candidate, pledges) => {
-        const next = createGame(candidate, pledges);
+      (candidate, pledges, countryId) => {
+        const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+        const next = preview
+          ? { ...createGameV2(candidate, pledges, seed, countryId), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
+          : createGame(candidate, pledges);
         saveAndOpen(next);
       },
+      preview,
     ));
     return;
   }
   if (!state || screen === 'home') {
-    root.replaceChildren(homeScreen(state, {
-      start: () => {
-        if (state && !window.confirm('Новая кампания заменит текущее сохранение. Продолжить?')) return;
-        screen = 'candidate';
-        render();
-      },
-      continueGame: () => {
+    root.replaceChildren(homeScreen(saves, {
+      start,
+      continueGame: (version) => {
+        state = saves.find((save) => save.version === version) ?? null;
         screen = 'game';
         render();
       },
-    }));
+      retrySaves: initialLoad,
+      ...(backupAvailable && slotErrors[2] ? { restoreV2: restoreV2 } : {}),
+    }, Object.entries(slotErrors).map(([version, message]) => `Слот V${version} недоступен: ${message}`)));
     return;
   }
 
@@ -52,7 +71,11 @@ function render(): void {
     root.replaceChildren(dashboardScreen(
       current,
       (choiceId) => {
-        const next = applyChoice(current, choiceId);
+        if (state !== current) return;
+        const next = current.version === 2
+          ? dispatchCommand(current, { kind: 'choose', expectedRevision: current.revision, cardId: current.activeCardId ?? '', answerId: choiceId })
+          : applyChoice(current, choiceId);
+        if (next === current) return;
         saveAndOpen(next);
       },
       () => {
@@ -62,47 +85,46 @@ function render(): void {
     ));
   } else if (current.phase === 'election') {
     root.replaceChildren(electionScreen(current, () => {
-      const next = beginTerm(current);
+      if (state !== current) return;
+      const next = current.version === 2
+        ? dispatchCommand(current, { kind: 'beginTerm', expectedRevision: current.revision })
+        : beginTerm(current);
+      if (next === current) return;
       saveAndOpen(next);
     }));
   } else {
-    root.replaceChildren(endingScreen(current, () => {
-      state = null;
-      screen = 'candidate';
-      render();
-    }));
+    root.replaceChildren(endingScreen(current, start));
   }
 }
 
-function saveAndOpen(next: GameState): void {
+let saving = false;
+async function serialized(operation: () => void) {
+  if (navigator.locks) await navigator.locks.request('beyond-president-save', operation);
+  else operation();
+}
+
+async function saveAndOpen(next: GameState) {
+  if (saving) return;
+  saving = true;
+  const expected = saves.find(save => save.version === next.version) ?? null;
   try {
-    writeSave(next);
-    state = next;
-    screen = 'game';
-    render();
+    await serialized(() => writeSave(next, window.localStorage, expected));
   } catch (error) {
-    showError(
-      `Не удалось сохранить ход. Предыдущее сохранение не изменено. ${messageOf(error)}`,
-      () => saveAndOpen(next),
-    );
+    if (error instanceof SaveConflict) {
+      root.replaceChildren(errorScreen(error.message, initialLoad, undefined, undefined, 'Загрузить актуальную партию'));
+    } else {
+      root.replaceChildren(errorScreen(
+        `Не удалось сохранить ход. Повторите запись без повторного применения. ${messageOf(error)}`,
+        () => saveAndOpen(next), undefined, undefined, 'Повторить запись', initialLoad));
+    }
+    return;
+  } finally {
+    saving = false;
   }
-}
-
-function showError(message: string, retry: () => void): void {
-  root.replaceChildren(errorScreen(
-    message,
-    retry,
-    () => {
-      try {
-        clearSave();
-        state = null;
-        screen = 'candidate';
-        render();
-      } catch (error) {
-        showError(`Не удалось удалить сохранение. ${messageOf(error)}`, retry);
-      }
-    },
-  ));
+  state = next;
+  saves = [...saves.filter(save => save.version !== next.version), next];
+  screen = 'game';
+  render();
 }
 
 function messageOf(error: unknown): string {
@@ -116,11 +138,32 @@ function findApplicationRoot(): HTMLElement {
 }
 
 function initialLoad(): void {
+  saves = [];
+  slotErrors = {};
+  for (const version of [1, 2] as const) {
+    try {
+      const saved = readSave(window.localStorage, version);
+      if (saved) saves.push(saved);
+    } catch (error) {
+      slotErrors[version] = messageOf(error);
+    }
+  }
+  try { backupAvailable = readBackup() !== null; } catch { backupAvailable = false; }
+  state = null;
+  screen = 'home';
+  render();
+}
+
+async function restoreV2() {
   try {
-    state = readSave();
-    render();
+    await serialized(() => {
+      try { readSave(window.localStorage, 2); }
+      catch { restoreBackup(); }
+    });
+    initialLoad();
   } catch (error) {
-    showError(`Сохранение не удалось прочитать. ${messageOf(error)}`, initialLoad);
+    slotErrors[2] = messageOf(error);
+    render();
   }
 }
 
