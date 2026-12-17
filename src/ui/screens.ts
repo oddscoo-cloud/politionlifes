@@ -1,3 +1,4 @@
+import { sourceFor } from '../sim/calendar';
 import { legacy, yearly } from '../sim/legacy';
 import { careers, witnesses, warnings } from '../sim/society';
 import { agendaOptions, availableVotes } from '../sim/government';
@@ -416,10 +417,15 @@ export function dashboardScreen(
     if (state.version === 2 && state.flags.valleyStory) {
       const news = el('div', 'note-card');
       news.setAttribute('aria-live', 'polite');
+      const origin = state.activeCardId && sourceFor(state, state.activeCardId);
+      if (origin) news.append(el('strong', '', 'Почему сейчас? ' + origin.title + ' · ' + origin.detail));
       const recent = state.history.filter(
         (entry) =>
-          entry.turn >= (campaign ? state.month : Math.max(7, state.month + 6)) &&
-          (entry.kind === 'effect' || (entry.kind === 'choice' && entry.turn !== 6))
+          (entry.kind === 'effect' && entry.turn === (campaign ? state.month + 1 : state.month + 7)) ||
+          (entry.id === 'overdue' && state.month === 6 && !campaign) ||
+          (entry.kind === 'choice' &&
+            entry.turn === (campaign ? state.month : state.month + 6) &&
+            entry.turn !== 6)
       );
       for (const entry of recent) {
         news.append(el('p', '', entry.detail));
@@ -477,7 +483,7 @@ export function dashboardScreen(
       }
       if (!campaign && state.flags.deck) {
         for (const warning of warnings(state)) news.append(el('p', '', warning));
-        if (!state.flags.skillUsed)
+        if (!state.flags.skillUsed && careers[state.backgroundId])
           news.append(el('small', '', 'Один раз за срок · ' + careers[state.backgroundId]));
       }
       if (agenda && state.month > 0 && state.month % 12 === 0) news.prepend(el('strong', '', yearly(state)));

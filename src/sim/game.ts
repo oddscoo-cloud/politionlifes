@@ -1,6 +1,6 @@
 import { applyEffect } from './effects';
 import { cards } from '../data/events/catalog';
-import { openCard, rememberDecision, deckScenario } from './calendar';
+import { sourceFor, openCard, rememberDecision, deckScenario } from './calendar';
 import { decideAgenda, enterMonth, termCard } from './government';
 import { valleyCard, afterValleyTurn } from './valley';
 import { campaignScenarios } from '../data/scenarios';
@@ -356,7 +356,8 @@ function finishV2(previous: GameStateV2, raw: GameState): GameStateV2 {
   const history: JournalEntry[] = [...previous.history];
   for (const entry of extra) {
     if (choice && entry.title === choice.title && entry.date === choice.date) {
-      history.push({ ...choice, promiseDelta, text: choice.detail });
+      const source = sourceFor(previous, choice.cardId);
+      history.push({ ...choice, promiseDelta, text: choice.detail, ...(source ? { causeId: source.id } : {}) });
     } else {
       const kind =
         next.phase === 'presidency' && previous.phase === 'election'

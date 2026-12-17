@@ -52,6 +52,14 @@ function draw(s: GameStateV2): Card {
   throw new Error('Нет доступной карточки');
 }
 
+export function sourceFor(s: GameStateV2, id: string) {
+  if (!/^[FJH]0[234]$/.test(id)) return undefined;
+  return s.causes.find((entry) => {
+    const follow = cards.get(entry.cardId)?.answers.find((a) => a.id === entry.answerId)?.follow;
+    return follow?.kind === 'scene' && follow.target === id;
+  });
+}
+
 export function deckScenario(s: GameStateV2, id = s.activeCardId): Scenario | undefined {
   const c = cards.get(id ?? '');
   if (!c) return;
