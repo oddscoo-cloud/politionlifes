@@ -62,32 +62,36 @@ export function homeScreen(
 ): HTMLElement {
   const page = el('section', 'landing page-shell');
   const intro = el('div', 'landing-copy');
+  const latest = saved.find((game) => game.version === 2) ?? saved[0];
   intro.append(
-    el('p', 'eyebrow', 'ИНТЕРАКТИВНАЯ ПОЛИТИЧЕСКАЯ ДРАМА'),
-    el('h1', 'display-title', 'Страна — это не показатель. Это люди.'),
+    el('h1', 'display-title', el('span', '', 'Beyond'), 'President'),
     el(
       'p',
       'lede',
-      'Одна кампания. Один срок. Принимайте решения, находите компромиссы и наблюдайте, как последствия меняют жизни людей.'
+      latest
+        ? latest.phase === 'campaign'
+          ? 'Кампания · месяц ' + (latest.month + 1) + ' из 6 · ' + (currentScenario(latest)?.title ?? 'Выборы')
+          : phaseLabel(latest.phase)
+        : 'Через полгода выборы. Надежде нужно знать уже сегодня, сможет ли она добраться домой после смены.'
     )
   );
   const buttons = el('div', 'button-row');
-  buttons.append(
-    actionButton(
-      saved.length ? 'Начать новую кампанию' : 'Начать кампанию',
-      actions.start,
-      'button button-primary'
-    )
-  );
   for (const game of saved) {
     buttons.append(
       actionButton(
-        `Продолжить V${game.version} · ${game.candidate.name}`,
+        'Продолжить · ' + game.candidate.name + (game.version === 1 ? ' (классика)' : ''),
         () => actions.continueGame(game.version),
-        'button button-secondary'
+        'button button-primary'
       )
     );
   }
+  buttons.append(
+    actionButton(
+      saved.length ? 'Новая кампания' : 'Начать кампанию',
+      actions.start,
+      saved.length ? 'button button-secondary' : 'button button-primary'
+    )
+  );
   intro.append(buttons);
   const savedRun = saved.find((g) => g.version === 2 && g.phase === 'presidency');
   if (savedRun && savedRun.version === 2) {
@@ -128,64 +132,7 @@ export function homeScreen(
     intro.append(warning);
   }
 
-  const art = el('div', 'landing-art');
-  art.setAttribute('aria-hidden', 'true');
-  art.append(
-    el('span', 'orbit orbit-one'),
-    el('span', 'orbit orbit-two'),
-    el(
-      'div',
-      'art-seal',
-      el('span', 'seal-node seal-top'),
-      el('span', 'seal-node seal-left'),
-      el('span', 'seal-node seal-right'),
-      el('span', 'seal-center', 'Г')
-    ),
-    el('p', 'art-caption', 'ГРАЖДАНЕ · ПАРЛАМЕНТ · ПРЕЗИДЕНТ')
-  );
-  page.append(intro, art);
-
-  const footer = el('div', 'landing-footer');
-  footer.append(
-    el(
-      'article',
-      'note-card',
-      el('span', 'note-number', '01'),
-      el(
-        'div',
-        '',
-        el('h2', '', 'Кампания и выборы'),
-        el('p', '', 'Шесть месяцев, три главных обещания и разные группы избирателей.')
-      )
-    ),
-    el(
-      'article',
-      'note-card',
-      el('span', 'note-number', '02'),
-      el(
-        'div',
-        '',
-        el('h2', '', 'Один президентский срок'),
-        el('p', '', 'Сорок восемь решений, парламентские переговоры и последствия, которые не всегда видны сразу.')
-      )
-    ),
-    el(
-      'article',
-      'note-card note-warning',
-      el('span', 'note-number', '03'),
-      el(
-        'div',
-        '',
-        el('h2', '', 'О чём эта игра'),
-        el(
-          'p',
-          '',
-          'Вымышленная страна. Есть темы политических конфликтов, кризисов и общественного недовольства.'
-        )
-      )
-    )
-  );
-  page.append(footer);
+  page.append(intro);
   const howTo = el('details', 'how-to');
   howTo.append(
     el('summary', '', 'Как играть'),
@@ -195,7 +142,7 @@ export function homeScreen(
       'Основное решение завершает месяц. В начале квартала сначала выберите одно действие правительства. Игра сохраняется после каждого решения в этом браузере. Следите за поддержкой разных групп, доверием, бюджетом и отношениями с парламентом. У решений нет универсально правильного ответа.'
     )
   );
-  page.append(howTo);
+  intro.append(howTo, el('small', 'content-note', 'Вымышленная страна · Политические конфликты и кризисы'));
   return page;
 }
 
@@ -211,12 +158,8 @@ export function candidateScreen(
   const heading = el('header', 'section-heading');
   heading.append(
     el('p', 'eyebrow', 'НОВАЯ ИСТОРИЯ'),
-    el('h1', '', 'Кто поведёт кампанию?'),
-    el(
-      'p',
-      'lede',
-      'Биография задаёт контекст, но не предопределяет победу. Выберите три обещания, которые станут основой программы.'
-    )
+    el('h1', '', 'Ваш кандидат'),
+    el('p', 'lede', 'Выберите три обещания. Первое станет главным, и за него придётся отчитаться уже через год.')
   );
   const form = el('form', 'candidate-form');
   const nameLabel = el('label', 'field-label', 'Имя кандидата');
@@ -251,14 +194,11 @@ export function candidateScreen(
   countryLabel.append(country);
 
   const fieldset = el('fieldset', 'promise-picker');
-  fieldset.append(el('legend', '', 'Три главных обещания'));
+  const legend = el('legend', '', 'Обещания · 0 из 3');
+  fieldset.append(legend);
   const checks: HTMLInputElement[] = [];
   const order: PledgeId[] = [];
-  const priority = el(
-    'p',
-    'helper',
-    'Первое выбранное обещание станет главным. Снимите отметку, чтобы изменить порядок.'
-  );
+  const priority = el('p', 'helper', 'Выберите по порядку или используйте готовую программу.');
   fieldset.append(priority);
   for (const promise of promiseOptions) {
     const label = el('label', 'promise-option');
@@ -275,6 +215,7 @@ export function candidateScreen(
           '. Снимите отметку, чтобы изменить порядок.';
       else priority.textContent = 'Первое выбранное обещание станет главным.';
       const selectedCount = checks.filter((check) => check.checked).length;
+      legend.textContent = 'Обещания · ' + selectedCount + ' из 3';
       for (const check of checks) check.disabled = !check.checked && selectedCount >= 3;
       label.classList.toggle('selected', input.checked);
     });
@@ -300,7 +241,8 @@ export function candidateScreen(
     },
     'button button-secondary'
   );
-  form.append(nameLabel, suggest, backgroundLabel, countryLabel, ready, fieldset, formError, buttons);
+  fieldset.append(ready);
+  form.append(el('div', 'bio', nameLabel, suggest, backgroundLabel, countryLabel), fieldset, formError, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const selected = checks.filter((check) => check.checked).map((check) => check.value as PledgeId);
@@ -337,7 +279,7 @@ export function dashboardScreen(
   const currentMonth = campaign ? state.month + 1 : state.month + 1;
   const date = campaign
     ? `МЕСЯЦ ${currentMonth} / 6`
-    : `ГОД ${Math.floor(state.month / 12) + 1} · МЕСЯЦ ${(state.month % 12) + 1} / 48`;
+    : `ГОД ${Math.floor(state.month / 12) + 1} · МЕСЯЦ ${currentMonth} / 48`;
   const top = el('header', 'game-header');
   const titleGroup = el('div', '');
   titleGroup.append(
@@ -349,7 +291,7 @@ export function dashboardScreen(
       el(
         'p',
         'helper',
-        `Число поддержки: ${electionScore(state.stats, state.groups)} · порог победы: ${electionThreshold(state)}`
+        `Прогноз выборов ${electionScore(state.stats, state.groups)} · для победы нужно ${electionThreshold(state)}`
       )
     );
   const progress = el('div', 'phase-progress');
@@ -396,7 +338,11 @@ export function dashboardScreen(
         'eyebrow',
         agenda ? 'КВАРТАЛ ' + (1 + state.month / 3) + ' ИЗ 16' : campaign ? 'ПОВЕСТКА КАМПАНИИ' : 'РЕШЕНИЕ МЕСЯЦА'
       ),
-      el('span', 'event-mark', '✳')
+      el(
+        'span',
+        'event-mark',
+        campaign ? 'До выборов · ' + (6 - state.month) + ' мес.' : 'Бюджет · ' + state.stats.budget
+      )
     );
     eventCard.append(
       eventHeader,
@@ -408,17 +354,14 @@ export function dashboardScreen(
           ? `Резерв ${state.stats.budget} · Голоса ${availableVotes(state)} из 52. Выберите одно действие, затем решите вопрос месяца.`
           : scenario.description
       ),
-      el(
-        'p',
-        'choice-prompt',
-        agenda ? 'Пилот → Закон → Внедрение' : 'Как поступить? Решение вступит в силу после нажатия.'
-      )
+      el('p', 'choice-prompt', agenda ? 'Пилот → Закон → Внедрение' : 'Ваш ответ')
     );
     if (state.version === 2 && state.flags.valleyStory) {
       const news = el('div', 'note-card');
       news.setAttribute('aria-live', 'polite');
       const origin = state.activeCardId && sourceFor(state, state.activeCardId);
-      if (origin) news.append(el('strong', '', 'Почему сейчас? ' + origin.title + ' · ' + storyText(origin.detail)));
+      if (origin)
+        news.append(el('strong', '', 'Почему сейчас? ' + origin.title + ' · ' + storyText(origin.detail)));
       const recent = state.history.filter(
         (entry) =>
           (entry.kind === 'effect' && entry.turn === (campaign ? state.month + 1 : state.month + 7)) ||
@@ -442,7 +385,8 @@ export function dashboardScreen(
         ].filter(Boolean);
         if (bonuses.length) news.append(el('p', '', 'Договорённости для будущих реформ · ' + bonuses.join(' · ')));
       }
-      if (campaign && state.month > 0 && state.month <= 2) news.append(el('p', '', 'Встреча с Надеждой · месяц 3'));
+      if (campaign && state.month > 0 && state.month <= 2)
+        news.append(el('p', '', 'Встреча с Надеждой · месяц 3'));
       if (routeOpen(state)) {
         const cost = routePrice(state);
         news.append(el('p', '', 'До конца месяца 6 · за просрочку доверие −5, регионы −6.'));
@@ -487,7 +431,7 @@ export function dashboardScreen(
           news.append(el('small', '', 'Один раз за срок · ' + careers[state.backgroundId]));
       }
       if (agenda && state.month > 0 && state.month % 12 === 0) news.prepend(el('strong', '', yearly(state)));
-      if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
+      if (news.childElementCount) eventCard.insertBefore(news, eventHeader);
     }
     const choices = el('div', 'choice-list');
     const orderedChoices =
@@ -543,7 +487,8 @@ export function dashboardScreen(
         choices.append(button);
       }
     eventCard.append(choices);
-    mainColumn.append(metrics, eventCard);
+    if (scenario.title === 'Последний автобус') eventCard.classList.add('opening');
+    mainColumn.append(eventCard);
   }
 
   const rail = el('aside', 'side-column');
@@ -622,7 +567,16 @@ export function dashboardScreen(
       groups.append(person);
     }
   }
+  const report = el(
+    'details',
+    'rail-card report',
+    el('summary', '', 'Показатели страны · бюджет ' + state.stats.budget),
+    metrics
+  );
+  report.open = window.matchMedia('(min-width: 951px)').matches;
   rail.append(groups, promises, journal);
+  if (report.open) rail.prepend(report);
+  else mainColumn.prepend(report);
   layout.append(mainColumn, rail);
   page.append(top, layout, actionButton('На главный экран', onHome, 'button button-quiet back-home'));
   return page;
@@ -685,7 +639,7 @@ export function endingScreen(
   );
   if (defeated && state.electionScore !== null)
     heading.append(
-      el('p', 'helper', `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`)
+      el('p', 'helper', `Прогноз выборов ${state.electionScore} · для победы нужно ${electionThreshold(state)}`)
     );
   if (defeated && state.version === 2 && state.flags.valleyStory)
     heading.append(el('p', 'helper', storyText(state.history.at(-1)!.detail)));
@@ -751,7 +705,7 @@ export function endingScreen(
           group.title + ' · ' + result.before + ' → ' + result.after,
           state.history.filter((e) => e.actualDelta[group.id]).at(-1),
         ],
-        [witness?.text, witness],
+        [witness ? storyText(witness.text) : undefined, witness],
       ] as const;
       for (const [text, entry] of facts)
         if (text) {
