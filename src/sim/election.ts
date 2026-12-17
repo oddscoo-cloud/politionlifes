@@ -1,10 +1,10 @@
 import type { GameState, GroupId, StatId } from './types';
 
-export function electionThreshold(state: Pick<GameState, 'version'>): number {
-  return state.version === 1 ? 50 : 54.2;
+export function electionThreshold(state: Pick<GameState, 'version'> & { flags?: Readonly<Record<string, boolean>> }): number {
+  return state.version === 1 ? 50 : state.flags?.valleyStory ? 52.4 : 54.2;
 }
 
-export function electionWon(state: Pick<GameState, 'version'>, score: number): boolean {
+export function electionWon(state: Pick<GameState, 'version'> & { flags?: Readonly<Record<string, boolean>> }, score: number): boolean {
   return score >= electionThreshold(state);
 }
 
@@ -28,15 +28,16 @@ export function electionComponents(
 
 export function electionTrace(state: GameState) {
   if (state.version !== 2) return [];
-  const stats = { ...state.stats };
-  const groups = { ...state.groups };
-  for (const cause of state.causes) {
+  const events = state.history.filter(e => e.turn <= 6 && (e.kind === 'choice' || e.id === 'press'));
+  const stats = { ...(state.inauguration?.stats ?? state.stats) };
+  const groups = { ...(state.inauguration?.groups ?? state.groups) };
+  for (const cause of events) {
     for (const [id, delta] of Object.entries(cause.actualDelta)) {
       if (id in stats) stats[id as StatId] -= delta!;
       else groups[id as GroupId] -= delta!;
     }
   }
-  return state.causes.map((cause) => {
+  return events.map((cause) => {
     const before = electionScore(stats, groups);
     for (const [id, delta] of Object.entries(cause.actualDelta)) {
       if (id in stats) stats[id as StatId] += delta!;

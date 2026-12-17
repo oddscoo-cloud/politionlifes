@@ -1,3 +1,4 @@
+import { valleyCard, afterValleyTurn } from './valley';
 import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
 import { promiseOptions } from '../data/promises';
 import { countries, type CountryId } from '../data/countries';
@@ -88,7 +89,16 @@ export function createGameV2(candidate: Candidate, pledgeIds: readonly PledgeId[
   };
 }
 
+export function createValleyCampaign(candidate: Candidate, pledges: readonly PledgeId[], seed: number) {
+  const base = createGameV2(candidate, pledges, seed, 'valley');
+  const choices = valleyCard(0).choices;
+  return { ...base, flags: { valleyStory: true },
+    answerOrder: [...choices.slice(base.answerOffset), ...choices.slice(0, base.answerOffset)].map(c => c.id) };
+}
+
 export function currentScenario(state: GameState) {
+  if (state.version === 2 && state.flags.valleyStory && state.phase === 'campaign')
+    return valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);
   if (state.phase === 'campaign') return campaignScenarios[state.month];
   if (state.phase === 'presidency') return presidencyScenarios[state.month % presidencyScenarios.length];
   return undefined;
@@ -156,7 +166,7 @@ function applyChoiceInternal(state: GameState, choiceId: string): GameState {
     rngState: random.state,
     answerOffset: Math.floor(random.value * 3),
     causes: [...state.causes, {
-      ...entry, id: `choice-${state.revision + 1}`, turn: turnNumber(state.phase, state.month),
+      ...entry, id: `choice-${state.causes.length + (state.phase === 'campaign' ? 1 : 2)}`, turn: turnNumber(state.phase, state.month),
       kind: 'choice' as const, cardId: `${state.phase}-${state.month + 1}`, answerId: choice.id, actualDelta,
     }],
   } : {};
@@ -244,12 +254,12 @@ function finishV2(previous: GameStateV2, raw: GameState): GameStateV2 {
 
 export function beginTerm(state: GameState): GameState {
   const next = beginTermInternal(state);
-  return state.version === 2 ? finishV2(state, next) : next;
+  return state.version === 2 ? afterValleyTurn(finishV2(state, next)) : next;
 }
 
 export function applyChoice(state: GameState, choiceId: string): GameState {
   const next = applyChoiceInternal(state, choiceId);
-  return state.version === 2 ? finishV2(state, next) : next;
+  return state.version === 2 ? afterValleyTurn(finishV2(state, next)) : next;
 }
 
 export type GameCommand =
