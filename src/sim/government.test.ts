@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { applyChoice, beginTerm, createValleyCampaign, dispatchCommand } from './game';
+import { applyChoice, beginTerm, createGovernmentCampaign, dispatchCommand } from './game';
 import { agendaOptions, enterMonth } from './government';
 import type { GameStateV2, PledgeId } from './types';
 
 function term(ids: PledgeId[] = ['health','regions','jobs']) {
-  const start = createValleyCampaign({ name: 'Ада', background: 'Мэр' }, ids, 42);
-  let s: GameStateV2 = { ...start, flags: { ...start.flags, government: true } };
+  const start = createGovernmentCampaign({ name: 'Ада', background: 'Мэр' }, ids, 42);
+  let s: GameStateV2 = start;
   for (const answer of ['route','retraining','sign','publish-context','regional-fund','fact-check']) {
     s = applyChoice(s, answer) as GameStateV2;
   }
@@ -72,4 +72,21 @@ it('consumes discounts and votes once and alternates outreach groups', () => {
   const next = quarter(act(s,'visit-rural'),40);
   expect(act(next,'visit-rural')).toBe(next);
   expect(act(next,'visit-business').groups.business).toBe(s.groups.business + 6);
+});
+
+it('charges campaign commitments only on inauguration, including the transport discount', () => {
+  for (const win of [true,false]) {
+    let s = createGovernmentCampaign({ name: 'Ада', background: 'Мэр' }, ['health','jobs','regions'], 42);
+    const path = win ? ['route','tax-pause','sign','publish-context','transport-first','fact-check']
+      : ['voucher','tax-pause','declare','move-on','transport-first','contrast'];
+    for (const id of path.slice(0,5)) s = applyChoice(s,id) as GameStateV2;
+    expect(s.obligations.map(o => o.cost)).toEqual([3,2]);
+    s = applyChoice(s,path[5]!) as GameStateV2;
+    expect(s.stats.budget).toBe(58);
+    if (win) {
+      s = beginTerm(s) as GameStateV2;
+      expect(s.stats.budget).toBe(53);
+    } else expect(s.phase).toBe('defeated');
+    expect(s.obligations).toHaveLength(0);
+  }
 });

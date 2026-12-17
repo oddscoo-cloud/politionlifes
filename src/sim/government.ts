@@ -92,10 +92,15 @@ function note(s: GameStateV2, id: string, text: string, delta: Delta, source?: s
 function settlePayments(s: GameStateV2) {
   const due = s.obligations.filter(o => o.dueTurn === s.month + 7).sort((a,b) => a.id.localeCompare(b.id));
   if (!due.length) return s;
+  const receipts: Record<string, string> = {
+    tax: 'Вступила в силу налоговая передышка.',
+    sign: 'Вечерний рейс запущен.',
+    declare: 'Начались выплаты по заявлениям.',
+  };
   for (const payment of due) {
     const paid = Math.min(s.stats.budget, payment.cost);
     const deficit = payment.cost - paid;
-    s = note(s, 'payment-' + payment.id, deficit ? 'Нехватка средств по обязательству · ' + deficit : 'Обязательный платёж проведён',
+    s = note(s, 'payment-' + payment.id, deficit ? 'Нехватка средств по обязательству · ' + deficit : receipts[payment.id] ?? 'Обязательный платёж проведён',
       deficit ? { trust: -deficit, services: -deficit } : {}, payment.sourceEntryId, paid);
   }
   return { ...s, obligations: s.obligations.filter(o => o.dueTurn !== s.month + 7) };

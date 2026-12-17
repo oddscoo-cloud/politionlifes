@@ -291,9 +291,10 @@ export function dashboardScreen(
         pay.disabled = state.stats.budget < cost;
         news.append(pay);
       }
-      if (!campaign && state.flags.government) {
-        const due = state.obligations.filter(o => o.dueTurn <= state.month + 10).reduce((sum,o) => sum + o.cost, 0);
-        if (due) news.append(el('p', '', 'Обязательные платежи в следующие три месяца · ' + due));
+      if (state.flags.government) {
+        const turn = campaign ? state.month + 1 : state.month + 7;
+        const due = state.obligations.filter(o => o.dueTurn <= turn + 3).reduce((sum,o) => sum + o.cost, 0);
+        if (due) news.append(el('p', '', (campaign ? 'При победе в первый месяц срока · ' : 'Обязательные платежи в следующие три месяца · ') + due));
       }
       if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
     }

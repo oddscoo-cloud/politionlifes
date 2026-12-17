@@ -80,6 +80,14 @@ export function fundRoute(s: GameStateV2, revision: number): GameStateV2 {
 export function afterValleyTurn(s: GameStateV2): GameStateV2 {
   if (!s.flags.valleyStory) return s;
   const [, jobs, reply, media, regions] = s.causes.map(c => c.answerId);
+  if (s.flags.government && s.phase === 'campaign') {
+    const obligations = [];
+    if (jobs === 'tax-pause') obligations.push({ id: 'tax', sourceEntryId: 'choice-2', dueTurn: 7, cost: 3 });
+    if (reply === 'sign' || reply === 'declare') obligations.push({
+      id: reply, sourceEntryId: 'choice-3', dueTurn: 7, cost: reply === 'sign' ? routePrice(s) - 1 : 2,
+    });
+    s = { ...s, obligations };
+  }
   if (s.phase === 'campaign' && s.month === 5) {
     const trust = media === 'move-on' ? -3 : media === 'publish-context' ? 1 : 0;
     const institutions = media === 'independent-review' ? 2 : 0;
@@ -87,13 +95,14 @@ export function afterValleyTurn(s: GameStateV2): GameStateV2 {
       'press', 3, trust < 0 ? 'Лея напомнила об ошибке штаба. Вы оставили вопрос без ответа.' :
         trust ? 'Полная публикация сняла вопросы к штабу.' : 'Независимая проверка завершена.', { trust, institutions }, 6);
   }
-  if (s.phase === 'defeated') return record(s, 'no-mandate', 2, 'Вера получила письмо штаба. Мандата нет, расходы не списаны.', {}, 6);
+  if (s.phase === 'defeated') return record({ ...s, obligations: [] }, 'no-mandate', 2, 'Вера получила письмо штаба. Мандата нет, расходы не списаны.', {}, 6);
   if (s.phase !== 'presidency') return s;
   if (s.month === 0) {
     const fare = reply === 'sign' ? routePrice(s) - 1 : reply === 'declare' ? 2 : 0;
     const tax = jobs === 'tax-pause' ? 3 : 0;
     const next = { ...s, flags: { ...s.flags, jobsDiscount: jobs === 'retraining', jobsVotes: jobs === 'regional-talks',
       pilotDiscount: reply === 'expand', fundDiscount: regions === 'regional-fund', councilVotes: regions === 'local-councils' } };
+    if (s.flags.government) return next;
     const paid = tax ? record({ ...next, stats: { ...next.stats, budget: next.stats.budget - tax } },
       'tax', 1, 'Вступила в силу налоговая передышка.', { budget: -tax }, 7) : next;
     return fare ? record({ ...paid, stats: { ...paid.stats, budget: paid.stats.budget - fare } },
