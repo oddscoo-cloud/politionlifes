@@ -50,7 +50,7 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
     el('p', 'lede', 'Одна кампания. Один срок. Принимайте решения, находите компромиссы и наблюдайте, как последствия меняют жизни людей.'),
   );
   const buttons = el('div', 'button-row');
-  buttons.append(actionButton(saved.length ? 'Начать новую кампанию V2' : 'Начать кампанию V2', actions.start, 'button button-primary'));
+  buttons.append(actionButton(saved.length ? 'Начать новую кампанию' : 'Начать кампанию', actions.start, 'button button-primary'));
   for (const game of saved) {
     buttons.append(actionButton(`Продолжить V${game.version} · ${game.candidate.name}`, () => actions.continueGame(game.version), 'button button-secondary'));
   }
