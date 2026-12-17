@@ -1,3 +1,5 @@
+import { deckScenario } from '../sim/calendar';
+import { cards, dates } from '../data/events/catalog';
 import { termCard } from '../sim/government';
 import { valleyCard } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
@@ -200,6 +202,12 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
     if (!value.causes.every((entry: unknown, index: number) => {
       if (!isRecord(entry)) return false;
       const campaign = index < 6;
+      if (!campaign && isRecord(value.flags) && value.flags.deck) {
+        const card=cards.get(entry.cardId as string);
+        const fixed=dates[index-5];
+        return !!card && (!fixed || fixed===card.id) && entry.turn===index+1 && entry.id==='choice-'+(index+2)
+          && card.answers.some(a=>a.id===entry.answerId);
+      }
       const scenario = campaign ? (story ? valleyCard(index, actions[0]?.answerId) : campaignScenarios[index]) : termCard(index - 6, government);
       return entry.turn === index + 1
         && entry.id === `choice-${index + 1 + (campaign ? 0 : 1)}`
@@ -220,12 +228,19 @@ function isV2Contract(value: Record<string, unknown>): boolean {
   const agenda = government && phase === 'presidency' && month % 3 === 0 && value.step === 'agenda';
   const active = phase === 'campaign' || phase === 'presidency';
   const story = isRecord(value.flags) && value.flags.valleyStory === true;
+  const deck = isRecord(value.flags) && value.flags.deck===true && phase==='presidency';
+  if (deck && (!Array.isArray(value.pending) || !government)) return false;
+  if (deck && !agenda && (typeof value.activeCardId!=='string' || !cards.has(value.activeCardId)
+      || (dates[month+1] && dates[month+1]!==value.activeCardId)
+      || (Array.isArray(value.usedIds) && value.usedIds.includes(value.activeCardId)))) return false;
+  if (value.invitation!=null && (!isRecord(value.invitation) || !isString(value.invitation.title,1,100)
+    || !isInteger(value.invitation.turn,7,56) || ![...statIds,...groupIds].includes(value.invitation.side as StatId))) return false;
   const scenario = phase === 'campaign' ? (story ? valleyCard(month, (value.causes as GameStateV2['causes'])[0]?.answerId) : campaignScenarios[month])
-    : phase === 'presidency' ? termCard(month, government) : undefined;
+    : deck ? (agenda ? undefined : deckScenario(value as unknown as GameStateV2)) : phase === 'presidency' ? termCard(month, government) : undefined;
   if (value.step !== (agenda ? 'agenda' : active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
     || !isString(value.backgroundId, 1, 80) || !isPledgeId(value.flagshipId)
     || !(value.promises as PromiseRecord[]).some((promise) => promise.id === value.flagshipId)
-    || value.activeCardId !== (active ? `${phase}-${month + 1}` : null)
+    || (deck ? agenda && value.activeCardId !== null : value.activeCardId !== (active ? `${phase}-${month + 1}` : null))
     || !Array.isArray(value.answerOrder)) return false;
   const offset = (value.answerOffset as number) % (scenario?.choices.length ?? 1);
   const expectedOrder = scenario ? [...scenario.choices.slice(offset), ...scenario.choices.slice(0, offset)].map((c) => c.id) : [];

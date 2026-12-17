@@ -46,6 +46,9 @@ export function agendaOptions(s: GameStateV2): Option[] {
         delta: { ...r.benefit, [r.group]: s.flags['amended-' + id] ? 3 : 6 } });
     }
   }
+  if (s.invitation && s.invitation.turn<=s.month+7) {
+    options.push({id:'repair',title:'Компенсация после решения «'+s.invitation.title+'»',cost:2,delta:{[s.invitation.side]:4}});
+  }
   options.push(
     { id: 'coalition', title: 'Собрать коалицию', cost: 0, delta: { popularity: -2, parliament: 7 } },
     { id: 'tax', title: 'Пересмотреть льготы', cost: 0, delta: { business: -4, popularity: -2, budget: 8 } },
@@ -79,7 +82,7 @@ export function decideAgenda(s: GameStateV2, id: string): GameStateV2 {
   const entry: JournalEntry = { kind: 'effect', id: sourceEntryId, answerId: id, turn: s.month + 7,
     date: 'Квартал ' + (1 + s.month / 3), title: 'Решение квартала', detail: title, text: title, actualDelta,
     ...(pledge && advance ? { promiseDelta: { [pledge]: 1 } } : {}) };
-  return { ...state, flags, bills, promises, step: 'choice', revision: s.revision + 1, history: [...s.history, entry] };
+  return { ...state, ...(s.invitation && s.invitation.turn<=s.month+7 ? {invitation:null} : {}), flags, bills, promises, step: 'choice', revision: s.revision + 1, history: [...s.history, entry] };
 }
 
 function note(s: GameStateV2, id: string, text: string, delta: Delta, source?: string, cost = 0): GameStateV2 {

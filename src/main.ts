@@ -1,5 +1,5 @@
 import { fundRoute } from './sim/valley';
-import { createGovernmentCampaign, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
+import { createStory, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
 import { SaveConflict, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
@@ -45,7 +45,7 @@ function render(): void {
       (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
         const next = preview
-          ? { ...(countryId === 'valley' ? createGovernmentCampaign(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
+          ? { ...(countryId === 'valley' ? createStory(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
           : createGame(candidate, pledges);
         saveAndOpen(next);
       },

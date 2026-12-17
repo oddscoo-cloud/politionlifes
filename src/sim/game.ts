@@ -1,3 +1,5 @@
+import { cards } from '../data/events/catalog';
+import { openCard, rememberDecision, deckScenario } from './calendar';
 import { decideAgenda, enterMonth, termCard } from './government';
 import { valleyCard, afterValleyTurn } from './valley';
 import { campaignScenarios } from '../data/scenarios';
@@ -102,7 +104,16 @@ export function createGovernmentCampaign(candidate: Candidate, pledges: readonly
   return { ...base, flags: { ...base.flags, government: true } };
 }
 
+export function createStory(candidate: Candidate, pledges: readonly PledgeId[], seed: number): GameStateV2 {
+  const s = createGovernmentCampaign(candidate,pledges,seed);
+  return {...s,flags:{...s.flags,deck:true}};
+}
+
 export function currentScenario(state: GameState) {
+  if (state.version===2 && state.flags.deck && state.phase==='presidency') {
+    if (state.step==='agenda') return {title:'Повестка',description:'',choices:[]};
+    return deckScenario(state);
+  }
   if (state.version === 2 && state.flags.valleyStory && state.phase === 'campaign')
     return valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);
   if (state.phase === 'campaign') return campaignScenarios[state.month];
@@ -160,7 +171,7 @@ function applyChoiceInternal(state: GameState, choiceId: string): GameState {
     date: state.phase === 'campaign' ? `Кампания · месяц ${state.month + 1} из 6`
       : `Срок · год ${Math.floor(state.month / 12) + 1}, месяц ${(state.month % 12) + 1}`,
     title: scenario.title,
-    detail: choice.detail,
+    detail: state.version === 2 && state.flags.deck && state.phase === 'presidency' ? cards.get(state.activeCardId!)!.answers.find(a=>a.id===choiceId)!.reaction : choice.detail,
   };
   const history = [...state.history, entry];
   const actualDelta: Partial<Record<StatId | GroupId, number>> = {};
@@ -177,7 +188,7 @@ function applyChoiceInternal(state: GameState, choiceId: string): GameState {
     answerOffset: Math.floor(random.value * 3),
     causes: [...state.causes, {
       ...entry, id: `choice-${state.causes.length + (state.phase === 'campaign' ? 1 : 2)}`, turn: turnNumber(state.phase, state.month),
-      kind: 'choice' as const, cardId: `${state.phase}-${state.month + 1}`, answerId: choice.id, actualDelta,
+      kind: 'choice' as const, cardId: state.activeCardId!, answerId: choice.id, actualDelta,
     }],
   } : {};
 
@@ -250,7 +261,7 @@ function finishV2(previous: GameStateV2, raw: GameState): GameStateV2 {
         kind, actualDelta: {}, text: entry.detail, ...(causeId ? { causeId } : {}) });
     }
   }
-  const scenario = currentScenario(next);
+  const scenario = next.flags.deck && next.phase==='presidency' ? { choices: [] } : currentScenario(next);
   const activeCardId = scenario ? `${next.phase}-${next.month + 1}` : null;
   const offset = next.answerOffset % (scenario?.choices.length ?? 1);
   const answerOrder = scenario ? [...scenario.choices.slice(offset), ...scenario.choices.slice(0, offset)].map((c) => c.id) : [];
@@ -264,12 +275,12 @@ function finishV2(previous: GameStateV2, raw: GameState): GameStateV2 {
 
 export function beginTerm(state: GameState): GameState {
   const next = beginTermInternal(state);
-  return state.version === 2 ? enterMonth(afterValleyTurn(finishV2(state, next))) : next;
+  return state.version === 2 ? openCard(enterMonth(afterValleyTurn(rememberDecision(state,finishV2(state, next))))) : next;
 }
 
 export function applyChoice(state: GameState, choiceId: string): GameState {
   const next = applyChoiceInternal(state, choiceId);
-  return state.version === 2 ? enterMonth(afterValleyTurn(finishV2(state, next))) : next;
+  return state.version === 2 ? openCard(enterMonth(afterValleyTurn(rememberDecision(state,finishV2(state, next))))) : next;
 }
 
 export type GameCommand =
@@ -279,7 +290,10 @@ export type GameCommand =
 
 export function dispatchCommand(state: GameStateV2, command: GameCommand): GameStateV2 {
   if (state.revision !== command.expectedRevision) return state;
-  if (command.kind === 'agenda') return decideAgenda(state, command.id);
+  if (command.kind === 'agenda') {
+    const changed = decideAgenda(state,command.id);
+    return changed===state ? state : openCard(changed);
+  }
   if (command.kind === 'beginTerm') {
     if (state.phase !== 'election' || state.step !== 'report' || state.electionScore === null
       || !electionWon(state, state.electionScore)) return state;
