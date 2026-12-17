@@ -3,23 +3,23 @@ import type { GameStateV2, Scenario, JournalEntry, Delta } from './types';
 
 const opening: Scenario = {
   title: 'Последний автобус',
-  description: 'Вера кладёт на стол расписание. «Последний автобус уходит в 17:10. Моя смена заканчивается в шесть. Вы вернёте рейс?»',
+  description: 'Надежда кладёт на стол расписание. «Последний автобус уходит в 17:10. Моя смена заканчивается в шесть. Вы вернёте рейс?»',
   choices: [
-    { id: 'route', title: 'Верну рейс за первые сто дней', detail: 'Вера записала обещание. В третьем месяце водители попросят гарантии.', changes: { popularity: 4, trust: -1 } },
-    { id: 'pilot', title: 'Начнём с пятниц', detail: 'Вера собирает список пассажиров. В третьем месяце узнаем, сколько людей ездит.', changes: { trust: 2 }, groupChanges: { rural: 2 } },
-    { id: 'voucher', title: 'Оплатим дорогу после поздней смены', detail: 'Вера зовёт коллег. В третьем месяце решим, кому положена помощь.', changes: {}, groupChanges: { workers: 3, business: -2 } },
+    { id: 'route', title: 'Верну рейс за первые сто дней', detail: 'Надежда записала обещание. В третьем месяце водители попросят гарантии.', changes: { popularity: 4, trust: -1 } },
+    { id: 'pilot', title: 'Начнём с пятниц', detail: 'Надежда собирает список пассажиров. В третьем месяце узнаем, сколько людей ездит.', changes: { trust: 2 }, groupChanges: { rural: 2 } },
+    { id: 'voucher', title: 'Оплатим дорогу после поздней смены', detail: 'Надежда зовёт коллег. В третьем месяце решим, кому положена помощь.', changes: {}, groupChanges: { workers: 3, business: -2 } },
   ],
 };
 const returns: Record<string, Scenario> = {
-  route: { title: 'Гарантии водителям', description: '«Слово вы дали. А кто оплатит смену?» Вера принесла график с подписями водителей.', choices: [
+  route: { title: 'Гарантии водителям', description: '«Слово вы дали. А кто оплатит смену?» Надежда принесла график с подписями водителей.', choices: [
     { id: 'sign', title: 'Подписать график', detail: 'График опубликован. Если победим, в первый месяц спишут 3 из резерва.', changes: { trust: 2 } },
-    { id: 'defer', title: 'Попросить ещё три месяца', detail: 'Вера согласилась ждать до конца шестого месяца срока. Цена рейса — 4.', changes: { popularity: -2 } },
+    { id: 'defer', title: 'Попросить ещё три месяца', detail: 'Надежда согласилась ждать до конца шестого месяца срока. Цена рейса — 4.', changes: { popularity: -2 } },
   ] },
-  pilot: { title: 'Девятнадцать пассажиров', description: 'Вера показывает билеты. «Пятница работает. Как быть с остальными сменами?»', choices: [
+  pilot: { title: 'Девятнадцать пассажиров', description: 'Надежда показывает билеты. «Пятница работает. Как быть с остальными сменами?»', choices: [
     { id: 'expand', title: 'Расширить эксперимент', detail: 'Расчёт опубликован. Первый региональный проект обойдётся на 2 дешевле.', changes: {}, groupChanges: { rural: 3, business: -2 } },
     { id: 'friday', title: 'Оставить только пятницу', detail: 'Перевозчик согласен. Семьи с другими сменами просят объяснений.', changes: {}, groupChanges: { business: 2, families: -2 } },
   ] },
-  voucher: { title: 'Без справки', description: '«Сиделки тоже работают допоздна». Вера просит включить тех, кто работает без договора.', choices: [
+  voucher: { title: 'Без справки', description: '«Сиделки тоже работают допоздна». Надежда просит включить тех, кто работает без договора.', choices: [
     { id: 'declare', title: 'Принимать заявления', detail: 'Сиделки смогут обратиться за помощью. После победы это стоит 2 в первый месяц.', changes: { institutions: -2 }, groupChanges: { families: 3 } },
     { id: 'proof', title: 'Потребовать справку', detail: 'Отчётность станет точнее. Часть сменщиков останется без помощи.', changes: { institutions: 2 }, groupChanges: { workers: -3 } },
   ] },
@@ -74,7 +74,7 @@ export function fundRoute(s: GameStateV2, revision: number): GameStateV2 {
   const gain = Math.min(4, 100 - s.groups.rural);
   return record({ ...s, revision: s.revision + 1, flags: { ...s.flags, routePaid: true },
     stats: { ...s.stats, budget: s.stats.budget - cost }, groups: { ...s.groups, rural: s.groups.rural + gain } },
-    'fund-route', 2, 'Вера прислала билет на вечерний рейс. Обещание выполнено.', { budget: -cost, rural: gain }, s.month + 7);
+    'fund-route', 2, 'Надежда прислала билет на вечерний рейс. Обещание выполнено.', { budget: -cost, rural: gain }, s.month + 7);
 }
 
 export function afterValleyTurn(s: GameStateV2): GameStateV2 {
@@ -95,7 +95,7 @@ export function afterValleyTurn(s: GameStateV2): GameStateV2 {
       'press', 3, trust < 0 ? 'Лея напомнила об ошибке штаба. Вы оставили вопрос без ответа.' :
         trust ? 'Полная публикация сняла вопросы к штабу.' : 'Независимая проверка завершена.', { trust, institutions }, 6);
   }
-  if (s.phase === 'defeated') return record({ ...s, obligations: [] }, 'no-mandate', 2, 'Вера получила письмо штаба. Мандата нет, расходы не списаны.', {}, 6);
+  if (s.phase === 'defeated') return record({ ...s, obligations: [] }, 'no-mandate', 2, 'Надежда получила письмо штаба. Мандата нет, расходы не списаны.', {}, 6);
   if (s.phase !== 'presidency') return s;
   if (s.month === 0) {
     const fare = reply === 'sign' ? routePrice(s) - 1 : reply === 'declare' ? 2 : 0;
@@ -117,12 +117,12 @@ export function afterValleyTurn(s: GameStateV2): GameStateV2 {
       proof: 'У меня справка есть. А соседка всё ещё идёт пешком.',
       defer: s.flags.routePaid ? 'Теперь успеваю к ужину!' : 'Я помню про шестой месяц. Вы тоже?',
     };
-    return record(s, 'letter', 2, 'Вера пишет. «' + letters[reply!] + '»', {}, 9);
+    return record(s, 'letter', 2, 'Надежда пишет. «' + letters[reply!] + '»', {}, 9);
   }
   if (s.month === 6 && reply === 'defer' && !s.flags.routePaid) {
     const trust = -Math.min(5, s.stats.trust), rural = -Math.min(6, s.groups.rural);
     return record({ ...s, stats: { ...s.stats, trust: s.stats.trust + trust }, groups: { ...s.groups, rural: s.groups.rural + rural } },
-      'overdue', 2, 'Шестой месяц прошёл. Вера снова идёт домой пешком.', { trust, rural }, 12);
+      'overdue', 2, 'Шестой месяц прошёл. Надежда снова идёт домой пешком.', { trust, rural }, 12);
   }
   return s;
 }

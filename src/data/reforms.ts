@@ -36,7 +36,7 @@ export const reforms: Record<PledgeId, Reform> = {
   regions: {
     group: 'rural', pilot: 'Два маршрута', price: 4, law: 'Минимум рейсов',
     exception: 'выходные', rollout: 'Областная сеть', cost: 6, benefit: { employment: 3 },
-    letter: 'Вера прислала новое расписание. Из соседнего посёлка теперь тоже можно доехать до больницы.',
+    letter: 'Надежда прислала новое расписание. Из соседнего посёлка теперь тоже можно доехать до больницы.',
   },
   energy: {
     group: 'business', pilot: 'Накопители', price: 5, law: 'Резерв сети',

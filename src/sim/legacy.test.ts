@@ -3,7 +3,7 @@ import { createStory } from './game';
 import { legacy } from './legacy';
 import { archive, archiveRun, clearArchive } from '../storage/archive';
 
-const base = createStory({ name: 'Вера', background: 'Врач' }, ['jobs', 'regions', 'health'], 1);
+const base = createStory({ name: 'Надежда', background: 'Врач' }, ['jobs', 'regions', 'health'], 1);
 const s = {
   ...base,
   phase: 'finished' as const,
