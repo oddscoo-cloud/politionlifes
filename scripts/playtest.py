@@ -12,10 +12,23 @@ with sync_playwright() as w:
         errors = []
         page.on('pageerror', lambda error: errors.append(error))
         page.goto(os.getenv('GAME_URL', 'http://127.0.0.1:5199/'))
+        def fits():
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+        fits()
         page.locator('.landing button').first.click()
+        fits()
         page.locator('input').first.fill('Ада')
         page.get_by_text('Выбрать медицину, работу и регионы', exact=True).click()
         page.locator('button[type=submit]').click()
+        assert 'Надежда' in page.locator('.event-description').inner_text()
+        assert page.locator('.choice-card').first.bounding_box()['y'] < 800
+        assert page.locator('.report').evaluate('node=>node.open') == (width > 950)
+        page.locator('.report summary').click()
+        fits()
+        page.locator('.report summary').click()
+        page.locator('#theme-toggle').click()
+        assert page.locator('html').get_attribute('data-theme') == 'dark'
+        fits()
         for title in [
             'Верну рейс за первые сто дней', 'Предложить программу переобучения',
             'Подписать график', 'Опубликовать полный контекст', 'Создать фонд',
@@ -32,7 +45,7 @@ with sync_playwright() as w:
             )
             if month in (0, 12, 24, 36, 47):
                 page.reload()
-                page.get_by_text('Продолжить V2', exact=False).first.click()
+                page.get_by_text('Продолжить · Ада', exact=False).first.click()
             if month % 3 == 0:
                 page.locator('.agenda-option:enabled').first.press('Enter')
             page.locator('.choice-card:enabled').first.wait_for()
