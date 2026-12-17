@@ -8,6 +8,7 @@ with sync_playwright() as w:
     for width in (360, 1280):
         context = browser.new_context(viewport={'width': width, 'height': 800})
         page = context.new_page()
+        page.add_init_script("localStorage.setItem('beyond-president-language','ru')")
         page.set_default_timeout(7000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error))
