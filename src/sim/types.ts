@@ -144,7 +144,7 @@ export interface GameStateV2 extends GameStateBase {
   readonly causes: readonly CauseEntry[];
   readonly history: readonly JournalEntry[];
   readonly step: Step;
-  readonly countryId: 'control' | 'valley';
+  readonly countryId: 'control' | 'valley' | 'port' | 'capital';
   readonly backgroundId: string;
   readonly flagshipId: PledgeId;
   readonly flags: Readonly<Record<string, boolean>>;

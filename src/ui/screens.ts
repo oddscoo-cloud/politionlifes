@@ -1,3 +1,4 @@
+import { careers, witnesses, warnings } from '../sim/society';
 import { agendaOptions, availableVotes } from '../sim/government';
 import { routeOpen, routePrice } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
@@ -136,13 +137,14 @@ export function candidateScreen(
   const background = el('select', 'text-input');
   background.name = 'background';
   for (const option of ['Мэр города', 'Юрист', 'Врач', 'Предприниматель', 'Общественный деятель']) {
-    background.add(new Option(option, option));
+    background.add(new Option(preview ? option+' · '+careers[option] : option, option));
   }
   backgroundLabel.append(background);
   const countryLabel = el('label', 'field-label', 'Профиль страны');
   const country = el('select', 'text-input');
   country.add(new Option('Долина · регионы −6, бюджет +4', 'valley'));
-  country.add(new Option('Контрольный режим · исходные показатели', 'control'));
+  country.add(new Option('Порт · занятость −8, бизнес +5', 'port'));
+  country.add(new Option('Столица · услуги −7, студенты +6', 'capital'));
   countryLabel.append(country);
 
   const fieldset = el('fieldset', 'promise-picker');
@@ -296,6 +298,10 @@ export function dashboardScreen(
         const due = state.obligations.filter(o => o.dueTurn <= turn + 3).reduce((sum,o) => sum + o.cost, 0);
         if (due) news.append(el('p', '', (campaign ? 'При победе в первый месяц срока · ' : 'Обязательные платежи в следующие три месяца · ') + due));
       }
+      if (!campaign && state.flags.deck) {
+        for (const warning of warnings(state)) news.append(el('p','',warning));
+        if (!state.flags.skillUsed) news.append(el('small','', 'Один раз за срок · '+careers[state.backgroundId]));
+      }
       if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
     }
     const choices = el('div', 'choice-list');
@@ -387,6 +393,16 @@ export function dashboardScreen(
       if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect') item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
     }
     journal.append(item);
+  }
+  if (state.version===2 && state.flags.deck && !campaign) {
+    for (const group of groupDetails) {
+      const memories=state.causes.filter(c=>c.turn>6 && c.actualDelta[group.id]).slice(-3);
+      if(!memories.length) continue;
+      const person=el('details','helper');
+      person.append(el('summary','',witnesses[group.id]+' · отношение '+(state.people[group.id]??0)));
+      for(const m of memories) person.append(el('p','',m.title+' · '+m.detail));
+      groups.append(person);
+    }
   }
   rail.append(groups, promises, journal);
   layout.append(mainColumn, rail);

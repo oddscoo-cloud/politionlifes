@@ -1,3 +1,4 @@
+import { urgent, watch } from './society';
 import { cards, dates, eventCatalog } from '../data/events/catalog';
 import { groupIds, meetsRequirements } from './effects';
 import { resolveDueEvents } from './events';
@@ -5,7 +6,7 @@ import { nextRandom } from './random';
 import type { Card, GameStateV2, PendingEvent, Scenario, StatId, GroupId, Answer } from './types';
 
 const fixed = new Set(Object.values(dates));
-const pool = eventCatalog.filter(c => !fixed.has(c.id) && !/^[FJH]0[234]$/.test(c.id))
+const pool = eventCatalog.filter(c => c.topic!=='urgent' && !fixed.has(c.id) && !/^[FJH]0[234]$/.test(c.id))
   .sort((a,b) => a.id < b.id ? -1 : 1);
 export function reserve(s: GameStateV2, a: Answer, sourceEntryId: string): PendingEvent | undefined {
   const f = a.follow;
@@ -27,7 +28,7 @@ function draw(s: GameStateV2): Card {
   const fresh = eligible.filter(c=>!recent.includes(c.topic));
   const weighted = (fresh.length ? fresh : eligible).map(c=>{
     const relevant = s.promises.some(p=>p.id===c.topic);
-    const local = c.topic === (s.countryId === 'valley' ? 'regions' : 'jobs');
+    const local = c.topic === (s.countryId === 'valley' ? 'regions' : s.countryId==='capital'?'homes':'jobs');
     const pressure = groupIds.some(g=>s.groups[g]<45 && c.answers.some(a=>a.now.delta[g]));
     return { c, weight: 1 + (relevant?3:0) + (local?2:0) + (pressure?2:0) + (c.id.endsWith('01') && c.id.length===3?7:0) };
   });
@@ -59,7 +60,7 @@ export function openCard(s: GameStateV2): GameStateV2 {
   if (!s.flags.deck || s.phase!=='presidency') return s;
   if (s.step==='agenda') return {...s,activeCardId:null,answerOrder:[]};
   const {state,scenes} = resolveDueEvents(s,eventCatalog,s.month+7);
-  const id = dates[s.month+1] ?? scenes[0] ?? draw(state).id;
+  const id = dates[s.month+1] ?? scenes[0] ?? urgent(state) ?? draw(state).id;
   const choices = deckScenario(state,id)!.choices;
   const offset = state.answerOffset % choices.length;
   return {...state,activeCardId:id,answerOrder:[...choices.slice(offset),...choices.slice(0,offset)].map(a=>a.id)};
@@ -67,6 +68,7 @@ export function openCard(s: GameStateV2): GameStateV2 {
 
 export function rememberDecision(previous:GameStateV2, next:GameStateV2):GameStateV2 {
   if (!previous.flags.deck || previous.phase!=='presidency') return next;
+  next=watch(next);
   const last=next.causes.at(-1)!;
   const card=cards.get(last.cardId)!;
   const answer=card.answers.find(a=>a.id===last.answerId)!;

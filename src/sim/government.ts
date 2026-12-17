@@ -24,6 +24,7 @@ export function availableVotes(s: GameStateV2) {
 export function agendaOptions(s: GameStateV2): Option[] {
   if (!s.flags.government || s.phase !== 'presidency' || s.step !== 'agenda') return [];
   const options: Option[] = [];
+  const skill = s.flags.deck && !s.flags.skillUsed ? s.backgroundId : '';
   for (const { id, title, progress } of s.promises) {
     const r = reforms[id];
     if (progress === 0) {
@@ -31,12 +32,15 @@ export function agendaOptions(s: GameStateV2): Option[] {
         ? (s.flags.pilotDiscount ? 2 : 0) + (s.flags.fundDiscount ? 2 : 0) : 0;
       options.push({ id, pledge: id, title: title + ' · пилот «' + r.pilot + '»',
         cost: Math.max(0, r.price - discount), delta: { [r.group]: 2 } });
+      if (skill==='Мэр города' && r.price>discount) options.push({ ...options.at(-1)!, id:'skill-'+id, title:'Мэр · '+r.pilot+' со скидкой', cost: Math.max(0,r.price-discount-3) });
     } else if (progress === 1) {
-      const votes = availableVotes(s);
+      const ally = s.people[r.group]===2 && !s.flags['backed-'+id];
+      const votes = Math.min(100,availableVotes(s)+(ally?3:0));
       const passed = votes >= 52;
-      options.push({ id, pledge: id, title: r.law + ' · ' + votes + '/52 · ' + (passed ? 'принять' : 'вынести и получить отказ'),
+      options.push({ id, pledge: id, title: r.law + (ally?' · поддержка свидетеля +3':'') + ' · ' + votes + '/52 · ' + (passed ? 'принять' : 'вынести и получить отказ'),
         cost: 0, vote: { votes, passed, amended: false }, delta: passed ? { parliament: -3 } : { parliament: 3, trust: -1 } });
       if (!passed && votes + 6 >= 52) {
+        if(skill==='Юрист') options.push({id:'skill-'+id,pledge:id,cost:0,title:'Юрист · '+r.law+' · '+(votes+6)+'/52 без поправок',vote:{votes:votes+6,passed:true,amended:false},delta:{parliament:-3}});
         options.push({ id: 'amend-' + id, pledge: id, cost: 0, delta: { parliament: -3 },
           title: r.law + ' · ' + (votes + 6) + '/52 · поправка коалиции исключает ' + r.exception + ' (при внедрении +3 вместо +6)',
           vote: { votes: votes + 6, passed: true, amended: true } });
@@ -45,6 +49,10 @@ export function agendaOptions(s: GameStateV2): Option[] {
       options.push({ id, pledge: id, title: title + ' · внедрить «' + r.rollout + '»', cost: r.cost,
         delta: { ...r.benefit, [r.group]: s.flags['amended-' + id] ? 3 : 6 } });
     }
+  }
+  if(skill==='Предприниматель') options.push({id:'skill-finance',title:'Софинансирование бизнеса',cost:0,delta:{budget:4,trust:-2}});
+  if(skill==='Общественный деятель') for(const group of groupIds) {
+    if(s.groups[group]<45) options.push({id:'skill-'+group,title:'Гражданская встреча · '+groups[group],cost:0,delta:{[group]:6}});
   }
   if (s.invitation && s.invitation.turn<=s.month+7) {
     options.push({id:'repair',title:'Компенсация после решения «'+s.invitation.title+'»',cost:2,delta:{[s.invitation.side]:4}});
@@ -67,10 +75,12 @@ export function decideAgenda(s: GameStateV2, id: string): GameStateV2 {
   const { pledge, vote, title } = option;
   const { state, actualDelta } = applyEffect(s, { delta: option.delta }, option.cost);
   const flags = { ...state.flags };
+  if (id.startsWith('skill-')) flags.skillUsed=true;
   if (id.startsWith('visit-')) for (const g of groupIds) flags['visit-' + g] = id === 'visit-' + g;
   const bills = [...state.bills];
   const sourceEntryId = 'agenda-' + s.month;
   if (vote && pledge) {
+    if(s.people[reforms[pledge].group]===2) flags['backed-'+pledge]=true;
     flags.jobsVotes = flags.councilVotes = false;
     flags['amended-' + pledge] = vote.amended;
     bills.push({ id: 'bill-' + s.month, sourceEntryId, pledge, votes: vote.votes, status: vote.passed ? 'passed' : 'rejected' });

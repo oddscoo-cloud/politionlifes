@@ -45,7 +45,7 @@ function render(): void {
       (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
         const next = preview
-          ? { ...(countryId === 'valley' ? createStory(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
+          ? { ...(countryId !== 'control' ? createStory(candidate, pledges, seed, countryId) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
           : createGame(candidate, pledges);
         saveAndOpen(next);
       },

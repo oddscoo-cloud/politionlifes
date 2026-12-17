@@ -1,3 +1,5 @@
+import { thresholds, witnesses } from '../../sim/society';
+import { groupIds } from '../../sim/effects';
 import { voices, outcomes } from './voices';
 import type { Answer, Card, Delta, Follow, PledgeId } from '../../sim/types';
 import { ordinary } from './ordinary';
@@ -31,8 +33,25 @@ const regular = ordinary.map(([id,title,a,b,x,y],index) => {
 });
 
 export const dates: Record<number,string> = {1:'first',12:'report',24:'middle',36:'last-budget',48:'signature'};
+const emergencies: Record<string, Answer[]> = {
+  budget:[answer('cut','Урезать закупки',{budget:7,services:-3}),answer('levy','Ввести сбор',{budget:6,business:-4}),
+    {...answer('medic','Врач · сохранить медицинские закупки',{budget:7}),requires:[{kind:'flag',id:'doctor',value:true},{kind:'flag',id:'skillUsed',value:false}]}],
+  services:[answer('move','Перераспределить персонал',{services:6,employment:-3}),answer('pay','Вскрыть резерв',{services:9},4),answer('volunteer','Призвать волонтёров',{services:3,workers:-2})],
+  institutions:[answer('audit','Независимый аудит',{institutions:7,popularity:-3}),answer('panel','Открытый комитет',{institutions:5,parliament:-2})],
+  parliament:[answer('cabinet','Кабинет согласия',{parliament:8,trust:-4}),answer('listen','Открытые слушания',{parliament:5,popularity:-2})],
+};
+export const special = [
+  ...thresholds.flatMap(([key,title,,,goal])=>[1,2].map(stage=>card('crisis-'+key+'-'+stage,
+    title+(stage===2?' · повторная проверка':''),(stage===1?'Службы запросили срочную помощь.':'Первых мер не хватило. Повторный кризис подорвал доверие.')+' Для выхода нужно '+goal+'.',
+    emergencies[key]!.map(a=>stage===1?a:{...a,now:{delta:{...a.now.delta,trust:(a.now.delta.trust??0)-1}}}),'urgent'))),
+  ...groupIds.flatMap(g=>Array.from({length:8},(_,i)=>card('demand-'+g+'-'+(i+1),
+    witnesses[g]+(i?' снова просит слова':' передаёт петицию'),'Поддержка упала ниже 40 два месяца подряд. Стороны требуют ответа.',[
+      answer('pay','Срочная помощь',{[g]:7},4),answer('deal','Соглашение с депутатами',{parliament:-3,[g]:4}),
+      answer('refuse','Отказать · пересмотр через полгода',{trust:-2,[g]:-2})],'urgent'))),
+];
+
 export const eventCatalog: readonly Card[] = [
-  ...regular,
+  ...regular,...special,
   card('first','Первые сто дней','Кому вы отдадите первое утро в должности?',[
     answer('plan','Представить календарь',{institutions:3,popularity:-1}),
     answer('families','Принять семьи',{families:3,parliament:-1}),
