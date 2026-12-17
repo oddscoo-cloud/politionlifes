@@ -1,3 +1,4 @@
+import { archive, archiveRun, clearArchive } from './storage/archive';
 import { fundRoute } from './sim/valley';
 import { createStory, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
@@ -35,7 +36,17 @@ let slotErrors: Partial<Record<1 | 2, string>> = {};
 let backupAvailable = false;
 let screen: 'home' | 'candidate' | 'game' = 'home';
 
+let archiveWarning='';
 function render(): void {
+  drawScreen();
+  const target=root.querySelector<HTMLElement>('.event-card h2, h1');
+  if(target) {
+    target.tabIndex=-1;
+    target.focus({preventScroll:true});
+    if(window.scrollY>0) target.scrollIntoView({block:'center'});
+  }
+}
+function drawScreen(): void {
   if (screen === 'candidate') {
     root.replaceChildren(candidateScreen(
       () => {
@@ -54,7 +65,17 @@ function render(): void {
     return;
   }
   if (!state || screen === 'home') {
+    let summaries:string[]=[];
+    try { summaries=archive(window.localStorage).map(row=>row.summary); }
+    catch { archiveWarning='Архив недоступен. Игровой слот хранится отдельно.'; }
     root.replaceChildren(homeScreen(saves, {
+      archive:summaries,
+      erase:()=>{
+        if(!window.confirm('Удалить итоги всех сроков? Текущая игра останется.'))return;
+        try { clearArchive(window.localStorage); archiveWarning=''; }
+        catch {archiveWarning='Не удалось очистить архив.';}
+        render();
+      },
       start,
       continueGame: (version) => {
         state = saves.find((save) => save.version === version) ?? null;
@@ -63,7 +84,7 @@ function render(): void {
       },
       retrySaves: initialLoad,
       ...(backupAvailable && slotErrors[2] ? { restoreV2: restoreV2 } : {}),
-    }, Object.entries(slotErrors).map(([version, message]) => `Слот V${version} недоступен: ${message}`)));
+    }, [archiveWarning,...Object.entries(slotErrors).map(([version, message]) => `Слот V${version} недоступен: ${message}`)].filter(Boolean)));
     return;
   }
 
@@ -101,7 +122,16 @@ function render(): void {
       saveAndOpen(next);
     }));
   } else {
-    root.replaceChildren(endingScreen(current, start));
+    root.replaceChildren(endingScreen(current, start, initialLoad, different=>{
+      if(state!==current || current.version!==2 || current.countryId==='control')return;
+      if(!window.confirm('Начать новую кампанию с тем же кандидатом и программой?'))return;
+      const nextCountry={valley:'port',port:'capital',capital:'valley'} as const;
+      const country=different?nextCountry[current.countryId]:current.countryId;
+      const seed=different?crypto.getRandomValues(new Uint32Array(1))[0]!:current.seed;
+      saveAndOpen({...createStory(current.candidate,current.promises.map(p=>p.id),seed,country),
+        runId:crypto.getRandomValues(new Uint32Array(4)).join('-')});
+    }));
+    if(archiveWarning) root.prepend(document.createTextNode(archiveWarning));
   }
 }
 
@@ -116,7 +146,13 @@ async function saveAndOpen(next: GameState) {
   saving = true;
   const expected = saves.find(save => save.version === next.version) ?? null;
   try {
-    await serialized(() => writeSave(next, window.localStorage, expected));
+    await serialized(() => {
+      writeSave(next, window.localStorage, expected);
+      if(next.version===2 && next.phase==='finished') {
+        try {archiveRun(window.localStorage,next);archiveWarning='';}
+        catch {archiveWarning='Игра сохранена, но добавить итог в архив не удалось.';}
+      }
+    });
   } catch (error) {
     if (error instanceof SaveConflict) {
       root.replaceChildren(errorScreen(error.message, initialLoad, undefined, undefined, 'Загрузить актуальную партию'));

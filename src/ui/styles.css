@@ -1223,3 +1223,18 @@ h2 {
 .agenda-visits summary { display: list-item; font-weight: 600; }
 .agenda-visits[open] summary { margin-bottom: 9px; }
 .agenda-option:disabled, .choice-card:disabled { cursor: not-allowed; border-style: dashed; background: var(--cream); }
+
+.term-archive { margin-block: 1rem; font-size: .95rem; overflow-wrap: anywhere; }
+.term-archive summary, .rail-card summary { cursor: pointer; padding-block: 12px; min-height: 44px; }
+.legacy-link { display: block; padding: 12px 0; color: var(--wine-dark); overflow-wrap: anywhere; }
+.journal-entry:target { background: var(--rose); outline: 2px solid var(--gold); }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
+.ending-page .button-row { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .ending-page .button-row > button { width:100%; }
+  .term-archive, .ending-page, .choice-copy { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
