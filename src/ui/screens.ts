@@ -1,3 +1,4 @@
+import { legacy, yearly } from '../sim/legacy';
 import { careers, witnesses, warnings } from '../sim/society';
 import { agendaOptions, availableVotes } from '../sim/government';
 import { routeOpen, routePrice } from '../sim/valley';
@@ -41,6 +42,8 @@ interface HomeActions {
   readonly start: () => void;
   readonly continueGame: (version: 1 | 2) => void;
   readonly retrySaves?: () => void;
+  readonly archive: string[];
+  readonly erase: () => void;
   readonly restoreV2?: () => void;
 }
 
@@ -58,6 +61,11 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
     buttons.append(actionButton(`Продолжить V${game.version} · ${game.candidate.name}`, () => actions.continueGame(game.version), 'button button-secondary'));
   }
   intro.append(buttons);
+  const runs=el('details','term-archive',el('summary','','Мои сроки · '+actions.archive.length));
+  for(const line of actions.archive) runs.append(el('p','',line));
+  if(actions.archive.length) runs.append(actionButton('Очистить архив',actions.erase,'button button-secondary'));
+  else runs.append(el('p','','Здесь появятся итоги десяти последних сроков.'));
+  intro.append(runs);
   if (warnings.length) {
     const warning = el('div', 'note-card note-warning');
     warning.setAttribute('role', 'alert');
@@ -302,6 +310,8 @@ export function dashboardScreen(
         for (const warning of warnings(state)) news.append(el('p','',warning));
         if (!state.flags.skillUsed) news.append(el('small','', 'Один раз за срок · '+careers[state.backgroundId]));
       }
+      if (agenda && state.month>0 && state.month%12===0)
+        news.prepend(el('strong','',yearly(state)));
       if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
     }
     const choices = el('div', 'choice-list');
@@ -390,6 +400,7 @@ export function dashboardScreen(
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
+      item.id='record-'+journalEntry.id;
       if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect') item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
     }
     journal.append(item);
@@ -436,7 +447,7 @@ export function electionScreen(state: GameState, onContinue: () => void): HTMLEl
   return page;
 }
 
-export function endingScreen(state: GameState, onNewGame: () => void): HTMLElement {
+export function endingScreen(state: GameState, onNewGame: () => void, home:()=>void, replay:(different:boolean)=>void): HTMLElement {
   const defeated = state.phase === 'defeated';
   const page = el('section', 'page-shell ending-page');
   const heading = el('header', 'section-heading');
@@ -476,11 +487,40 @@ export function endingScreen(state: GameState, onNewGame: () => void): HTMLEleme
     item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', entry.detail));
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
+      item.id='record-'+journalEntry.id;
       if (journalEntry.kind === 'choice' || journalEntry.kind === 'effect') item.append(el('small', '', formatDelta(journalEntry.actualDelta)));
     }
     timeline.append(item);
   }
-  page.append(heading, summary, timeline, actionButton('Новая кампания', onNewGame, 'button button-primary'));
+  const controls=el('div','button-row',actionButton('Новая кампания', onNewGame, 'button button-primary'));
+  if(state.version===2 && state.flags.deck) {
+    if(!defeated){
+      const result=legacy(state);
+      heading.querySelector('h1')!.textContent=result.headline;
+      heading.querySelector('.lede')!.textContent='Выполнено '+result.done+' из 3 · Доверие '+state.stats.trust+' · Резерв '+state.stats.budget+' · Разрыв поддержки '+result.gap;
+      const project=[...state.promises].sort((a,b)=>b.progress-a.progress)[0]!;
+      for(const text of [...result.signs.slice(1),...result.badges]) heading.append(el('span','promise-pill',text));
+      const group=groupDetails.find(g=>g.id===result.weakest)!;
+      const witness=state.history.filter(e=>e.id.startsWith('letter')).at(-1);
+      const facts=[
+        [project.title+' · '+project.progress+'/3',state.history.filter(e=>e.promiseDelta?.[project.id]).at(-1)],
+        [group.title+' · '+result.before+' → '+result.after,state.history.filter(e=>e.actualDelta[group.id]).at(-1)],
+        [witness?.text,witness],
+      ] as const;
+      for(const [text,entry] of facts) if(text) {
+        const link=el('a','legacy-link',text);
+        if(entry)link.href='#record-'+entry.id;
+        heading.append(link);
+      }
+      if(state.invitation) heading.append(el('p','helper','Остался открытым вопрос о компенсации после решения «'+state.invitation.title+'».'));
+    }
+    const alternative=state.causes[0]?.answerId==='route'?'начать с пятничного рейса':'сразу пообещать ежедневный рейс';
+    heading.append(el('p','lede','Что изменится, если в этот раз '+alternative+'?'));
+    controls.append(actionButton('Та же страна',()=>replay(false),'button button-secondary'),
+      actionButton('Другая судьба',()=>replay(true),'button button-secondary'));
+  }
+  controls.append(actionButton('На главный экран',home,'button button-quiet'));
+  page.append(heading,controls, summary, timeline);
   return page;
 }
 
