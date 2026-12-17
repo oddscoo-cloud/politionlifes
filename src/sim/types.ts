@@ -1,13 +1,6 @@
 export type Phase = 'campaign' | 'election' | 'presidency' | 'defeated' | 'finished';
 
-export type StatId =
-  | 'popularity'
-  | 'trust'
-  | 'institutions'
-  | 'budget'
-  | 'employment'
-  | 'services'
-  | 'parliament';
+export type StatId = 'popularity' | 'trust' | 'institutions' | 'budget' | 'employment' | 'services' | 'parliament';
 
 export type GroupId = 'workers' | 'families' | 'business' | 'rural' | 'students' | 'retirees';
 
@@ -68,8 +61,13 @@ export interface Effect {
 }
 export type Follow =
   | { readonly kind: 'letter'; readonly delay: number; readonly text: string; readonly effect: Effect }
-  | { readonly kind: 'scene'; readonly target: string; readonly minDelay: number; readonly maxDelay: number;
-      readonly fallback: { readonly text: string; readonly effect: Effect } };
+  | {
+      readonly kind: 'scene';
+      readonly target: string;
+      readonly minDelay: number;
+      readonly maxDelay: number;
+      readonly fallback: { readonly text: string; readonly effect: Effect };
+    };
 export interface Answer {
   readonly id: string;
   readonly label: string;
@@ -138,7 +136,7 @@ export interface GameStateV2 extends GameStateBase {
   readonly seed: number;
   readonly rngState: number;
   readonly answerOffset: number;
-  readonly invitation?: {side: GroupId|StatId; source:string; title:string; turn:number} | null;
+  readonly invitation?: { side: GroupId | StatId; source: string; title: string; turn: number } | null;
   readonly runId?: string;
   readonly revision: number;
   readonly causes: readonly CauseEntry[];

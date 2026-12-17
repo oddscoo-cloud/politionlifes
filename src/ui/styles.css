@@ -1238,3 +1238,9 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+.dashboard-layout > *, .main-column > *, .side-column > *, .choice-list, .agenda-option, .rail-card { min-width: 0; overflow-wrap: anywhere; }
+.event-card .note-card { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; margin:12px 0; padding:14px; }
+.event-card .note-card small { color:var(--muted); }
+.event-card .note-card p { margin:0; }
+.game-header h1 { overflow-wrap:anywhere; }
