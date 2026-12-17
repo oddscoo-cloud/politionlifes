@@ -1,6 +1,6 @@
 import { archive, archiveRun, clearArchive } from './storage/archive';
 import { fundRoute } from './sim/valley';
-import { createStory, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
+import { createStory, beginTerm, applyChoice, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
 import { SaveConflict, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
@@ -17,14 +17,13 @@ import './ui/styles.css';
 const root = findApplicationRoot();
 initializeTheme();
 
-const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('v2') === '1';
-const target = preview ? 2 : 1;
+const target = 2;
 function start() {
   if (slotErrors[target]) {
     window.alert('Слот недоступен. Сначала восстановите данные.');
     return;
   }
-  if (saves.some(save => save.version === target) && !window.confirm(`Заменить сохранение V${target} новой кампанией?`)) return;
+  if (saves.some(save => save.version === target) && !window.confirm(`Заменить текущую кампанию новой? Старая версия V1 и архив сохранятся.`)) return;
   state = null;
   screen = 'candidate';
   render();
@@ -55,12 +54,9 @@ function drawScreen(): void {
       },
       (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-        const next = preview
-          ? { ...(countryId !== 'control' ? createStory(candidate, pledges, seed, countryId) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
-          : createGame(candidate, pledges);
+        const next = { ...createStory(candidate, pledges, seed, countryId), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') };
         saveAndOpen(next);
       },
-      preview,
     ));
     return;
   }

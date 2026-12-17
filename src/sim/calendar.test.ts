@@ -51,3 +51,24 @@ it('plays unique calendars, resolves reservations and reloads before each decisi
   }
   expect(reached.size).toBeGreaterThan(54);
 });
+
+it('reproduces the same opening and rejects an altered active card after restart',()=>{
+  const s=term(123);
+  const start=dispatchCommand(s,{kind:'agenda',id:'skip',expectedRevision:s.revision});
+  const repeat=dispatchCommand(term(123),{kind:'agenda',id:'skip',expectedRevision:s.revision});
+  expect(start).toEqual(repeat);
+  const storage={getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  expect(()=>writeSave({...start,activeCardId:'middle'},storage)).toThrow();
+});
+
+it('reserves all seven branches and shows each unlocked route',()=>{
+  const state=term(1);
+  const targets=[];
+  for(const card of eventCatalog) for(const answer of card.answers) if(answer.follow?.kind==='scene'){
+    targets.push(answer.follow.target);
+    const event=reserve({...state,month:8},answer,'origin')!;
+    expect(event.payload.kind).toBe('scene');
+    expect(cards.get(answer.follow.target)!.answers.filter(a=>!a.cost&&!a.requires.length).length).toBeGreaterThanOrEqual(2);
+  }
+  expect(targets.sort()).toEqual(['F02','F03','F04','H02','H03','J02','J03']);
+});

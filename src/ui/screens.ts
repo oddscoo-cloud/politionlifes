@@ -61,6 +61,13 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
     buttons.append(actionButton(`Продолжить V${game.version} · ${game.candidate.name}`, () => actions.continueGame(game.version), 'button button-secondary'));
   }
   intro.append(buttons);
+  const savedRun=saved.find(g=>g.version===2 && g.phase==='presidency');
+  if(savedRun && savedRun.version===2) {
+    const issue=savedRun.step==='agenda'?'Повестка квартала':currentScenario(savedRun)?.title;
+    const pending=savedRun.pending[0];
+    intro.append(el('p','helper','Месяц '+(savedRun.month+1)+' · '+issue+' · Резерв '+savedRun.stats.budget+
+      (routeOpen(savedRun)?' · Вера ждёт рейс до конца месяца 6.':pending?' · Продолжение в месяце '+(pending.dueTurn-6):'')));
+  }
   const runs=el('details','term-archive',el('summary','','Мои сроки · '+actions.archive.length));
   for(const line of actions.archive) runs.append(el('p','',line));
   if(actions.archive.length) runs.append(actionButton('Очистить архив',actions.erase,'button button-secondary'));
@@ -114,7 +121,7 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
   const howTo = el('details', 'how-to');
   howTo.append(
     el('summary', '', 'Как играть'),
-    el('p', '', 'Каждый выбор завершает один месячный ход и сразу сохраняется в этом браузере. Следите за поддержкой разных групп, доверием, бюджетом и отношениями с парламентом. У решений нет универсально правильного ответа.'),
+    el('p', '', 'Основное решение завершает месяц. В начале квартала сначала выберите одно действие правительства. Игра сохраняется после каждого решения в этом браузере. Следите за поддержкой разных групп, доверием, бюджетом и отношениями с парламентом. У решений нет универсально правильного ответа.'),
   );
   page.append(howTo);
   return page;
@@ -122,8 +129,7 @@ export function homeScreen(saved: readonly GameState[], actions: HomeActions, wa
 
 export function candidateScreen(
   onBack: () => void,
-  onCreate: (candidate: { readonly name: string; readonly background: string }, pledges: readonly PledgeId[], countryId: CountryId) => void,
-  preview = false,
+  onCreate: (candidate: { readonly name: string; readonly background: string }, pledges: readonly PledgeId[], countryId: Exclude<CountryId,'control'>) => void,
 ): HTMLElement {
   const page = el('section', 'page-shell setup-page');
   const heading = el('header', 'section-heading');
@@ -140,12 +146,17 @@ export function candidateScreen(
   nameInput.maxLength = 40;
   nameInput.placeholder = 'Например, Алекс Морено';
   nameLabel.append(nameInput);
+  const suggest = actionButton('Подобрать имя',()=>{
+    const names=['Ада Вест','Леон Март','Эмиль Рейн','Лина Ордо','Саша Вольт'];
+    nameInput.value=names[Math.floor(Math.random()*names.length)]!;
+    nameInput.focus();
+  },'button button-secondary');
 
   const backgroundLabel = el('label', 'field-label', 'Опыт до политики');
   const background = el('select', 'text-input');
   background.name = 'background';
   for (const option of ['Мэр города', 'Юрист', 'Врач', 'Предприниматель', 'Общественный деятель']) {
-    background.add(new Option(preview ? option+' · '+careers[option] : option, option));
+    background.add(new Option(option+' · '+careers[option], option));
   }
   backgroundLabel.append(background);
   const countryLabel = el('label', 'field-label', 'Профиль страны');
@@ -160,7 +171,7 @@ export function candidateScreen(
   const checks: HTMLInputElement[] = [];
   const order: PledgeId[] = [];
   const priority = el('p', 'helper', 'Первое выбранное обещание станет главным. Снимите отметку, чтобы изменить порядок.');
-  if (preview) fieldset.append(priority);
+  fieldset.append(priority);
   for (const promise of promiseOptions) {
     const label = el('label', 'promise-option');
     const input = el('input');
@@ -188,7 +199,11 @@ export function candidateScreen(
   const submit = el('button', 'button button-primary', 'Начать кампанию');
   submit.type = 'submit';
   buttons.append(submit);
-  form.append(nameLabel, backgroundLabel, ...(preview ? [countryLabel] : []), fieldset, formError, buttons);
+  const ready = actionButton('Выбрать медицину, работу и регионы',()=>{
+    for(const check of checks) if(check.checked) check.click();
+    for(const check of checks) if(['health','jobs','regions'].includes(check.value)) check.click();
+  },'button button-secondary');
+  form.append(nameLabel, suggest, backgroundLabel, countryLabel, ready, fieldset, formError, buttons);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const selected = checks.filter((check) => check.checked).map((check) => check.value as PledgeId);
@@ -202,7 +217,7 @@ export function candidateScreen(
       return;
     }
     formError.textContent = '';
-    onCreate({ name: nameInput.value, background: background.value }, preview ? order : selected, country.value as CountryId);
+    onCreate({ name: nameInput.value, background: background.value }, order, country.value as Exclude<CountryId,'control'>);
   });
   page.append(heading, form);
   nameInput.focus();
