@@ -1,3 +1,4 @@
+import { localize, tr } from './i18n';
 import { sourceFor } from '../sim/calendar';
 import { legacy, yearly } from '../sim/legacy';
 import { careers, witnesses, warnings } from '../sim/society';
@@ -77,13 +78,13 @@ export function homeScreen(
   );
   const buttons = el('div', 'button-row');
   for (const game of saved) {
-    buttons.append(
-      actionButton(
-        'Продолжить · ' + game.candidate.name + (game.version === 1 ? ' (классика)' : ''),
-        () => actions.continueGame(game.version),
-        'button button-primary'
-      )
+    const resume = actionButton(
+      'Продолжить · ',
+      () => actions.continueGame(game.version),
+      'button button-primary'
     );
+    resume.append(el('bdi', '', game.candidate.name), game.version === 1 ? ' (классика)' : '');
+    buttons.append(resume);
   }
   buttons.append(
     actionButton(
@@ -116,7 +117,10 @@ export function homeScreen(
     );
   }
   const runs = el('details', 'term-archive', el('summary', '', 'Мои сроки · ' + actions.archive.length));
-  for (const line of actions.archive) runs.append(el('p', '', line));
+  for (const line of actions.archive) {
+    const [country, name, ...facts] = line.split(' · ');
+    runs.append(el('p', '', country ?? '', ' · ', el('bdi', '', name ?? ''), ' · ', facts.join(' · ')));
+  }
   if (actions.archive.length)
     runs.append(actionButton('Очистить архив', actions.erase, 'button button-secondary'));
   else runs.append(el('p', '', 'Здесь появятся итоги десяти последних сроков.'));
@@ -173,7 +177,7 @@ export function candidateScreen(
     'Подобрать имя',
     () => {
       const names = ['Ада Вест', 'Леон Март', 'Эмиль Рейн', 'Лина Ордо', 'Саша Вольт'];
-      nameInput.value = names[Math.floor(Math.random() * names.length)]!;
+      nameInput.value = tr(names[Math.floor(Math.random() * names.length)]!);
       nameInput.focus();
     },
     'button button-secondary'
@@ -218,6 +222,7 @@ export function candidateScreen(
       legend.textContent = 'Обещания · ' + selectedCount + ' из 3';
       for (const check of checks) check.disabled = !check.checked && selectedCount >= 3;
       label.classList.toggle('selected', input.checked);
+      localize(fieldset);
     });
     checks.push(input);
     label.append(
@@ -248,11 +253,13 @@ export function candidateScreen(
     const selected = checks.filter((check) => check.checked).map((check) => check.value as PledgeId);
     if (!nameInput.value.trim()) {
       formError.textContent = 'Введите имя кандидата.';
+      localize(formError);
       nameInput.focus();
       return;
     }
     if (selected.length !== 3) {
       formError.textContent = 'Для старта выберите ровно три обещания.';
+      localize(formError);
       return;
     }
     formError.textContent = '';
@@ -284,7 +291,7 @@ export function dashboardScreen(
   const titleGroup = el('div', '');
   titleGroup.append(
     el('p', 'eyebrow', `${phaseLabel(state.phase)} · ${date}`),
-    el('h1', '', `${state.candidate.name} · ${state.candidate.background}`)
+    el('h1', '', el('bdi', '', state.candidate.name), ' · ', state.candidate.background)
   );
   if (campaign)
     titleGroup.append(
@@ -371,7 +378,7 @@ export function dashboardScreen(
             entry.turn !== 6)
       );
       for (const entry of recent) {
-        news.append(el('p', '', storyText(entry.detail)));
+        news.append(journalLine(entry.detail, state.candidate.name));
         if (Object.values(entry.actualDelta).some(Boolean))
           news.append(el('small', '', formatDelta(entry.actualDelta)));
       }
@@ -548,7 +555,11 @@ export function dashboardScreen(
   const recent = state.history.slice(-5).reverse();
   for (const entry of recent) {
     const item = el('article', 'journal-entry');
-    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', storyText(entry.detail)));
+    item.append(
+      el('small', '', entry.date),
+      el('strong', '', entry.title),
+      journalLine(entry.detail, state.candidate.name)
+    );
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
       item.id = 'record-' + journalEntry.id;
@@ -590,7 +601,7 @@ export function electionScreen(state: GameState, onContinue: () => void): HTMLEl
   card.append(
     el('p', 'eyebrow', 'ВЫБОРЫ · РЕЗУЛЬТАТ'),
     el('div', 'result-symbol', won ? '✓' : '—'),
-    el('h1', '', won ? `${state.candidate.name}, вы избраны` : 'Кампания завершена'),
+    el('h1', '', won ? el('span', '', el('bdi', '', state.candidate.name), ', вы избраны') : 'Кампания завершена'),
     el(
       'p',
       'lede',
@@ -633,7 +644,7 @@ export function endingScreen(
       'p',
       'lede',
       defeated
-        ? `${state.candidate.name} не получил мандат. Вот что запомнила страна.`
+        ? el('span', '', el('bdi', '', state.candidate.name), ' не получил мандат. Вот что запомнила страна.')
         : 'Нет единого балла за президентство: у разных людей остались разные воспоминания.'
     )
   );
@@ -668,7 +679,11 @@ export function endingScreen(
   timeline.append(el('p', 'eyebrow', 'ХРОНИКА'), el('h2', '', 'Путь решений'));
   for (const entry of [...state.history].reverse()) {
     const item = el('article', 'journal-entry');
-    item.append(el('small', '', entry.date), el('strong', '', entry.title), el('p', '', storyText(entry.detail)));
+    item.append(
+      el('small', '', entry.date),
+      el('strong', '', entry.title),
+      journalLine(entry.detail, state.candidate.name)
+    );
     if (state.version === 2) {
       const journalEntry = entry as JournalEntry;
       item.id = 'record-' + journalEntry.id;
@@ -814,4 +829,11 @@ function electionBreakdown(state: GameState): HTMLElement {
 // Keep saved history byte-for-byte intact for conflict checks. Never rewrite candidate names.
 function storyText(text: string): string {
   return text.replace(/(?<![а-яёА-ЯЁ])Вера(?= )/g, 'Надежда');
+}
+
+function journalLine(detail: string, name: string) {
+  const prefix = name + ' выходит на выборы';
+  return detail.startsWith(prefix)
+    ? el('p', '', el('bdi', '', name), detail.slice(name.length))
+    : el('p', '', storyText(detail));
 }

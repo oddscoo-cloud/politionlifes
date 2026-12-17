@@ -1607,3 +1607,65 @@ body:has(.landing) {
       100% min(100%, 65vw);
   }
 }
+
+.language-select {
+  background: #102e36;
+  color: #fff2d8;
+  border: 1px solid #ffffff73;
+  font:
+    600 13px Manrope,
+    sans-serif;
+  border-radius: 5px;
+  min-height: 36px;
+  padding-inline: 8px;
+}
+.masthead,
+.masthead-actions {
+  flex-wrap: wrap;
+}
+.masthead-actions {
+  gap: 8px;
+}
+.masthead {
+  position: relative;
+}
+.theme-status:not(:empty) {
+  background: #102e36;
+  padding: 10px;
+}
+:dir(rtl) :is(.choice-card, .agenda-option, .agenda-visits summary) {
+  text-align: start;
+}
+html[dir='rtl'] .landing {
+  direction: ltr;
+}
+html[dir='rtl'] .landing-copy {
+  direction: rtl;
+}
+html[dir='rtl'] :is(.display-title, .brand) {
+  direction: ltr;
+  text-align: right;
+}
+html[dir='rtl'] .choice-arrow {
+  transform: scaleX(-1);
+}
+html[dir='rtl'] .eyebrow {
+  letter-spacing: normal;
+}
+html[dir='rtl'] .landing .button-primary:after {
+  content: ' ←';
+  margin: 0 16px 0 0;
+}
+@media (max-width: 520px) {
+  .masthead {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .masthead-actions {
+    flex: auto;
+    justify-content: space-between;
+  }
+  .language-select {
+    font-size: 12px;
+  }
+}

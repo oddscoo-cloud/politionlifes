@@ -1,3 +1,4 @@
+import { initializeLanguage, localize, tr } from './ui/i18n';
 import { archive, archiveRun, clearArchive } from './storage/archive';
 import { fundRoute } from './sim/valley';
 import { createStory, beginTerm, applyChoice, dispatchCommand } from './sim/game';
@@ -20,12 +21,12 @@ initializeTheme();
 const target = 2;
 function start() {
   if (slotErrors[target]) {
-    window.alert('Слот недоступен. Сначала восстановите данные.');
+    window.alert(tr('Слот недоступен. Сначала восстановите данные.'));
     return;
   }
   if (
     saves.some((save) => save.version === target) &&
-    !window.confirm(`Заменить текущую кампанию новой? Старая версия V1 и архив сохранятся.`)
+    !window.confirm(tr(`Заменить текущую кампанию новой? Старая версия V1 и архив сохранятся.`))
   )
     return;
   state = null;
@@ -42,6 +43,7 @@ let screen: 'home' | 'candidate' | 'game' = 'home';
 let archiveWarning = '';
 function render(): void {
   drawScreen();
+  localize(root);
   const target = root.querySelector<HTMLElement>('.event-card h2, h1');
   if (target) {
     target.tabIndex = -1;
@@ -82,7 +84,7 @@ function drawScreen(): void {
         {
           archive: summaries,
           erase: () => {
-            if (!window.confirm('Удалить итоги всех сроков? Текущая игра останется.')) return;
+            if (!window.confirm(tr('Удалить итоги всех сроков? Текущая игра останется.'))) return;
             try {
               clearArchive(window.localStorage);
               archiveWarning = '';
@@ -157,7 +159,7 @@ function drawScreen(): void {
     root.replaceChildren(
       endingScreen(current, start, initialLoad, (different) => {
         if (state !== current || current.version !== 2 || current.countryId === 'control') return;
-        if (!window.confirm('Начать новую кампанию с тем же кандидатом и программой?')) return;
+        if (!window.confirm(tr('Начать новую кампанию с тем же кандидатом и программой?'))) return;
         const nextCountry = { valley: 'port', port: 'capital', capital: 'valley' } as const;
         const country = different ? nextCountry[current.countryId] : current.countryId;
         const seed = different ? crypto.getRandomValues(new Uint32Array(1))[0]! : current.seed;
@@ -215,6 +217,7 @@ async function saveAndOpen(next: GameState) {
         )
       );
     }
+    localize(root);
     return;
   } finally {
     saving = false;
@@ -272,4 +275,4 @@ async function restoreV2() {
   }
 }
 
-initialLoad();
+void initializeLanguage().then(initialLoad);
