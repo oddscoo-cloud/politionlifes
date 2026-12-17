@@ -1,3 +1,4 @@
+import { valleyCard } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
 import { campaignScenarios, presidencyScenarios } from '../data/scenarios';
 import { electionScore, electionWon } from '../sim/election';
@@ -165,26 +166,33 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
   if (phase === 'finished' && value.month !== 48) return false;
   if (value.electionScore !== null && !isNumber(value.electionScore, 0, 100)) return false;
   const version = value.version;
-  if ((phase === 'election' && (typeof value.electionScore !== 'number' || !electionWon({ version }, value.electionScore)))
-    || (phase === 'defeated' && (typeof value.electionScore !== 'number' || electionWon({ version }, value.electionScore)))) return false;
+  const rules = { version: value.version, flags: { valleyStory: isRecord(value.flags) && value.flags.valleyStory === true } } as const;
+  if ((phase === 'election' && (typeof value.electionScore !== 'number' || !electionWon(rules, value.electionScore)))
+    || (phase === 'defeated' && (typeof value.electionScore !== 'number' || electionWon(rules, value.electionScore)))) return false;
   if (phase === 'campaign' && value.electionScore !== null) return false;
   if ((phase === 'presidency' || phase === 'finished')
-    && (typeof value.electionScore !== 'number' || !electionWon({ version }, value.electionScore))) return false;
+    && (typeof value.electionScore !== 'number' || !electionWon(rules, value.electionScore))) return false;
   if (version === 2) {
     if (value.rulesVersion !== 1 || value.contentVersion !== 1
       || !isInteger(value.seed, 0, 0xffffffff) || !isInteger(value.rngState, 0, 0xffffffff)
       || !isInteger(value.answerOffset, 0, 2)
       || (value.runId !== undefined && !isString(value.runId, 1, 100))
-      || !isInteger(value.revision, 0, 55) || !Array.isArray(value.causes)
+      || !isInteger(value.revision, 0, 56) || !Array.isArray(value.causes)
       || value.causes.length > 54 || !value.causes.every(isCauseEntry)) return false;
+    const story = isRecord(value.flags) && value.flags.valleyStory === true;
+    const paid = isRecord(value.flags) && value.flags.routePaid === true;
+    const actions = value.causes as GameStateV2['causes'];
+    if (story && value.countryId !== 'valley') return false;
+    if (paid && (!story || actions[2]?.answerId !== 'defer' || !(phase === 'finished' || (phase === 'presidency' && value.month >= 1))
+      || !value.history.some(e => e.id === 'fund-route' && e.turn >= 8 && e.turn <= 12))) return false;
     const expectedChoices = phase === 'campaign' ? value.month : phase === 'election' || phase === 'defeated'
       ? 6 : 6 + value.month;
     if (value.causes.length !== expectedChoices
-      || value.revision !== expectedChoices + (phase === 'presidency' || phase === 'finished' ? 1 : 0)) return false;
+      || value.revision !== expectedChoices + Number(paid) + (phase === 'presidency' || phase === 'finished' ? 1 : 0)) return false;
     if (!value.causes.every((entry: unknown, index: number) => {
       if (!isRecord(entry)) return false;
       const campaign = index < 6;
-      const scenario = campaign ? campaignScenarios[index] : presidencyScenarios[(index - 6) % presidencyScenarios.length];
+      const scenario = campaign ? (story ? valleyCard(index, actions[0]?.answerId) : campaignScenarios[index]) : presidencyScenarios[(index - 6) % presidencyScenarios.length];
       return entry.turn === index + 1
         && entry.id === `choice-${index + 1 + (campaign ? 0 : 1)}`
         && entry.cardId === `${campaign ? 'campaign' : 'presidency'}-${campaign ? index + 1 : index - 5}`
@@ -201,7 +209,8 @@ function isV2Contract(value: Record<string, unknown>): boolean {
   const phase = value.phase as Phase;
   const month = value.month as number;
   const active = phase === 'campaign' || phase === 'presidency';
-  const scenario = phase === 'campaign' ? campaignScenarios[month]
+  const story = isRecord(value.flags) && value.flags.valleyStory === true;
+  const scenario = phase === 'campaign' ? (story ? valleyCard(month, (value.causes as GameStateV2['causes'])[0]?.answerId) : campaignScenarios[month])
     : phase === 'presidency' ? presidencyScenarios[month % presidencyScenarios.length] : undefined;
   if (value.step !== (active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
     || !isString(value.backgroundId, 1, 80) || !isPledgeId(value.flagshipId)

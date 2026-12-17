@@ -1,3 +1,4 @@
+import { routeOpen, routePrice } from '../sim/valley';
 import { promiseOptions } from '../data/promises';
 import type { CountryId } from '../data/countries';
 import { choiceById, currentScenario, electionScore, electionThreshold, electionWon, phaseLabel } from '../sim/game';
@@ -146,12 +147,19 @@ export function candidateScreen(
   const fieldset = el('fieldset', 'promise-picker');
   fieldset.append(el('legend', '', 'Три главных обещания'));
   const checks: HTMLInputElement[] = [];
+  const order: PledgeId[] = [];
+  const priority = el('p', 'helper', 'Первое выбранное обещание станет главным. Снимите отметку, чтобы изменить порядок.');
+  if (preview) fieldset.append(priority);
   for (const promise of promiseOptions) {
     const label = el('label', 'promise-option');
     const input = el('input');
     input.type = 'checkbox';
     input.value = promise.id;
     input.addEventListener('change', () => {
+      if (input.checked) order.push(promise.id);
+      else order.splice(order.indexOf(promise.id), 1);
+      if (order.length) priority.textContent = 'Главная цель — ' + promiseOptions.find(p => p.id === order[0])!.title + '. Снимите отметку, чтобы изменить порядок.';
+      else priority.textContent = 'Первое выбранное обещание станет главным.';
       const selectedCount = checks.filter((check) => check.checked).length;
       for (const check of checks) check.disabled = !check.checked && selectedCount >= 3;
       label.classList.toggle('selected', input.checked);
@@ -183,7 +191,7 @@ export function candidateScreen(
       return;
     }
     formError.textContent = '';
-    onCreate({ name: nameInput.value, background: background.value }, selected, country.value as CountryId);
+    onCreate({ name: nameInput.value, background: background.value }, preview ? order : selected, country.value as CountryId);
   });
   page.append(heading, form);
   nameInput.focus();
@@ -252,6 +260,35 @@ export function dashboardScreen(
       el('p', 'event-description', scenario.description),
       el('p', 'choice-prompt', 'Как поступить? Решение вступит в силу после нажатия.'),
     );
+    if (state.version === 2 && state.flags.valleyStory) {
+      const news = el('div', 'note-card');
+      news.setAttribute('aria-live', 'polite');
+      const recent = state.history.filter(entry => entry.turn >= (campaign ? state.month : Math.max(7, state.month + 6))
+        && (entry.kind === 'effect' || (entry.kind === 'choice' && entry.turn !== 6)));
+      for (const entry of recent) {
+        news.append(el('p', '', entry.detail));
+        if (Object.values(entry.actualDelta).some(Boolean)) news.append(el('small', '', formatDelta(entry.actualDelta)));
+      }
+      if (!campaign && state.month === 0) {
+        const bonuses = [
+          state.flags.jobsDiscount && 'занятость −2 к цене пилота',
+          state.flags.pilotDiscount && 'региональный эксперимент −2 к цене пилота',
+          state.flags.fundDiscount && 'фонд −2 к цене регионального пилота',
+          state.flags.jobsVotes && 'переговоры +3 голоса',
+          state.flags.councilVotes && 'советы +3 голоса',
+        ].filter(Boolean);
+        if (bonuses.length) news.append(el('p', '', 'Договорённости для будущих реформ · ' + bonuses.join(' · ')));
+      }
+      if (campaign && state.month > 0 && state.month <= 2) news.append(el('p', '', 'Встреча с Верой · месяц 3'));
+      if (routeOpen(state)) {
+        const cost = routePrice(state);
+        news.append(el('p', '', 'До конца месяца 6 · за просрочку доверие −5, регионы −6.'));
+        const pay = actionButton('Запустить рейс · −' + cost + ' бюджета · без траты хода', () => onChoose('fund-route'), 'button button-secondary');
+        pay.disabled = state.stats.budget < cost;
+        news.append(pay);
+      }
+      if (news.childElementCount) eventCard.insertBefore(news, eventHeader.nextSibling);
+    }
     const choices = el('div', 'choice-list');
     const orderedChoices = state.version === 2
       ? state.answerOrder.map((id) => scenario.choices.find((choice) => choice.id === id)!).filter(Boolean)
@@ -364,6 +401,7 @@ export function endingScreen(state: GameState, onNewGame: () => void): HTMLEleme
   );
   if (defeated && state.electionScore !== null) heading.append(el('p', 'helper',
     `Число поддержки: ${state.electionScore} · порог победы: ${electionThreshold(state)}`));
+  if (defeated && state.version === 2 && state.flags.valleyStory) heading.append(el('p', 'helper', state.history.at(-1)!.detail));
   if (defeated) heading.append(electionBreakdown(state));
   const summary = el('div', 'ending-grid');
   const stats = el('section', 'rail-card');
@@ -405,7 +443,7 @@ export function errorScreen(message: string, onRetry: () => void, onReset?: () =
     el('p', 'eyebrow', 'СОХРАНЕНИЕ НЕДОСТУПНО'),
     el('h1', '', 'Не удалось продолжить игру'),
     el('p', 'lede', message),
-    el('p', 'helper', 'Повторите действие или восстановите резервную копию, если она доступна.'),
+    el('p', 'helper', 'Перед перезагрузкой убедитесь, что хотите продолжить с последней сохранённой позиции.'),
   );
   const buttons = el('div', 'button-row', actionButton(retryLabel, onRetry, 'button button-secondary'));
   if (onCancel) buttons.append(actionButton('Отменить ход и загрузить сохранение', onCancel, 'button button-quiet'));

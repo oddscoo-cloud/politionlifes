@@ -1,4 +1,5 @@
-import { createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
+import { fundRoute } from './sim/valley';
+import { createValleyCampaign, createGame, beginTerm, applyChoice, createGameV2, dispatchCommand } from './sim/game';
 import type { GameState } from './sim/types';
 import { SaveConflict, readBackup, readSave, restoreBackup, writeSave } from './storage/save';
 import { initializeTheme } from './ui/theme';
@@ -44,7 +45,7 @@ function render(): void {
       (candidate, pledges, countryId) => {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
         const next = preview
-          ? { ...createGameV2(candidate, pledges, seed, countryId), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
+          ? { ...(countryId === 'valley' ? createValleyCampaign(candidate, pledges, seed) : createGameV2(candidate, pledges, seed)), runId: crypto.getRandomValues(new Uint32Array(4)).join('-') }
           : createGame(candidate, pledges);
         saveAndOpen(next);
       },
@@ -72,6 +73,11 @@ function render(): void {
       current,
       (choiceId) => {
         if (state !== current) return;
+        if (choiceId === 'fund-route' && current.version === 2) {
+          const funded = fundRoute(current, current.revision);
+          if (funded !== current) saveAndOpen(funded);
+          return;
+        }
         const next = current.version === 2
           ? dispatchCommand(current, { kind: 'choose', expectedRevision: current.revision, cardId: current.activeCardId ?? '', answerId: choiceId })
           : applyChoice(current, choiceId);
