@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 640">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#923f46"/><stop offset=".38" stop-color="#f67850"/><stop offset=".68" stop-color="#ffcd83"/><stop offset="1" stop-color="#eb6651"/>
+  </linearGradient>
+  <pattern id="windows" width="16" height="24" patternUnits="userSpaceOnUse">
+    <path fill="#14323a" d="M2 0h11v24H2z"/><path fill="#f1a063" d="M3 6h4v11H3z"/>
+  </pattern>
+  <pattern id="waves" width="97" height="17" patternUnits="userSpaceOnUse">
+    <path stroke="#ffce87" stroke-width="2" d="M4 2h34m13 5h28M30 13h24"/>
+  </pattern>
+  <pattern id="bridge" width="150" height="85" patternUnits="userSpaceOnUse">
+    <path fill="#213942" d="M0 0h150v85h-9C141 8 9 8 9 85H0z"/>
+  </pattern>
+  <g id="lamp" fill="#102e36">
+    <path d="M-3 0h6l-1-134h-4zM-13-149l13-11 13 11-5 21H-8z"/>
+    <path fill="#ffdfa0" d="M-9-146H9l-4 15H-5z"/>
+  </g>
+  <path id="bird" d="M0 0q10-1 15 6Q19-4 33-5 22-1 16 11 10 4 0 0" fill="#243339"/>
+  <g id="tree" fill="#132f37">
+    <path d="M-4 0h8L0-145z"/>
+    <path d="M0-30q-20-7-13-35-8-10 2-34l11-63 10 64q10 24 3 36 9 29-13 32"/>
+  </g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1200v640H0z"/>
+<circle cx="795" cy="279" r="163" fill="#ffebb0"/>
+<path fill="#ffe097" opacity=".58" d="M0 188l503-21 122 5-183 14 348 5-790 20zm1200-81-295 29-97 16 392-16zM348 275l302-27 61 5-93 9 193 3z"/>
+<path fill="#c35542" d="M0 344l240-81 100 48 91-10 101 45 110-31 122 39 85-14 49 21 302-115v230H0z"/>
+<path fill="#904043" d="M0 406l401-56 192 36 141-44 114 43 352-94v180H0z"/>
+<g fill="#653841">
+<path d="M0 410h480v-41h17v-14h24v49h21v-30h33v-41h14v-22h7v22h17v59h23v-18h15v-23h18v36h33v-10h150v-37h51v90H0z"/>
+<path d="M1060 398v-76h15v-23h19v-18h15v36h22V200h15v-37h3v37h16v103h35v151z"/>
+</g>
+<path fill="#f6965e" d="M0 420h1200v208H0z"/>
+<path fill="url(#waves)" d="M0 422h1200v192H0z"/>
+<g fill="#213942">
+<path d="M720 422v-75h39v-24h62v-23h21v-19h113v19h16v22h66v22h48v78z"/>
+<path d="M839 263q0-65 48-78v-19l10-17 10 17v19q49 13 49 78z"/>
+<path d="M896 166v-66h3v66z"/>
+<path fill="#bd382d" d="M898 104q21 7 52-5l-9 14 12 10q-33 9-55 2z"/>
+<path fill="#f7af6a" d="M840 258q5-61 48-70-29 12-32 70zm27 0q4-55 25-69-16 19-18 69zm-35 6h130v6H832z"/>
+<path fill="url(#windows)" d="M842 271h114v34H842zM728 355h342v54H728z"/>
+<path d="M810 350l87-46 87 46v7H810z"/>
+<path fill="#ffbf74" d="M810 350l87-46 87 46-87-38zM715 345h90v4h-90zm270 0h108v4H985z"/>
+<path fill="#18313a" d="M0 410h702v12H0zm643 14 147-19 410-3v58H749z"/>
+</g>
+<path fill="url(#bridge)" d="M0 425h755v84H0z"/>
+<use xlink:href="#bird" x="701" y="175"/><use xlink:href="#bird" transform="translate(675 194) scale(.62)"/><use xlink:href="#bird" transform="translate(658 173) scale(.43)"/>
+<path d="M0 542l1200-53v151H0z" fill="#102e36"/>
+<path stroke="#142e36" stroke-width="4" d="M0 492l1200-27M0 506l1200-27M510 478v60m100-61v60m100-63v60m100-62v60"/>
+<use xlink:href="#tree" x="1089" y="493"/><use xlink:href="#tree" transform="translate(1145 498) scale(1.6)"/>
+<use xlink:href="#lamp" transform="translate(620 526) scale(.85)"/><use xlink:href="#lamp" transform="translate(1160 545) scale(2.5)"/>
+<!-- The last bus, headed out of the city -->
+<g transform="translate(829 410) skewY(-3)">
+<rect width="269" height="129" rx="17" fill="#122c35"/>
+<path d="M6 85V20Q6 5 23 5h211l28 11v69z" fill="#ffcd84"/>
+<path fill="#cc4735" d="M6 79h222l34-4v32l-34 9H6z"/>
+<path fill="#6c3340" d="M228 6l34 11v90l-34 9z"/>
+<path fill="#16303a" d="M17 16h49v8H17zM14 30h51v43H9zm58 0h23v80H72zm29 0h35v43h-35zm41 0h35v43h-35zm41 0h36v43h-36zm50 1 24 3v38h-24z"/>
+<path fill="#fe995f" d="M104 33h29v32h-8v-9a7 7 0 1 0-10 0l-6 9h-5zm41 0h29v32l-9-8a7 7 0 1 0-10 0l-10 8zm41 0h30v32h-30z"/>
+<path fill="#fff4bb" d="M11 97h11v9H11zm43 0h11v9H54zm46-13h120v3H100z"/>
+<circle cx="112" cy="119" r="15" fill="#091f28"/><circle cx="207" cy="119" r="15" fill="#091f28"/>
+</g>
+<path fill="#e79062" d="M546 582l398-26-160 17zm378 11 276-27v5z"/>
+</svg>
