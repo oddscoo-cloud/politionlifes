@@ -1,3 +1,4 @@
+import { applyEffect } from './effects';
 import { cards } from '../data/events/catalog';
 import { openCard, rememberDecision, deckScenario } from './calendar';
 import { decideAgenda, enterMonth, termCard } from './government';
@@ -104,9 +105,12 @@ export function createGovernmentCampaign(candidate: Candidate, pledges: readonly
   return { ...base, flags: { ...base.flags, government: true } };
 }
 
-export function createStory(candidate: Candidate, pledges: readonly PledgeId[], seed: number): GameStateV2 {
+export function createStory(candidate: Candidate, pledges: readonly PledgeId[], seed: number, countryId: Exclude<CountryId,'control'>='valley'): GameStateV2 {
   const s = createGovernmentCampaign(candidate,pledges,seed);
-  return {...s,flags:{...s.flags,deck:true}};
+  const delta = countries[countryId].delta;
+  const base = createGame(candidate,pledges);
+  const start = applyEffect({...s,countryId,stats:base.stats,groups:base.groups},{delta}).state;
+  return {...start,flags:{...s.flags,deck:true,doctor:candidate.background==='Врач'},history:[{...s.history[0]!,actualDelta:delta}]};
 }
 
 export function currentScenario(state: GameState) {
@@ -115,7 +119,14 @@ export function currentScenario(state: GameState) {
     return deckScenario(state);
   }
   if (state.version === 2 && state.flags.valleyStory && state.phase === 'campaign')
-    return valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);
+    {
+      const card=valleyCard(state.month, state.causes[0]?.answerId, state.causes[2]?.answerId);
+      if(state.month===0 && (state.countryId==='port'||state.countryId==='capital')){
+        const transport=state.countryId==='port'?'паром':'поезд';
+        return {...card,title:'Последний '+transport,description:card.description.replace('автобус',transport)};
+      }
+      return card;
+    }
   if (state.phase === 'campaign') return campaignScenarios[state.month];
   if (state.phase === 'presidency') return termCard(state.month, state.version === 2 && !!state.flags.government);
   return undefined;

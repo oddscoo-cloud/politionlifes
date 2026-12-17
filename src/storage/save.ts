@@ -192,7 +192,7 @@ function isGameState(value: unknown, allowLegacy = false): value is GameState {
     if (agendas.length !== completed || agendas.some((e,i) => e.id !== 'agenda-' + i * 3
       || e.turn !== 7 + i * 3 || e.kind !== 'effect' || typeof e.answerId !== 'string')) return false;
     const actions = value.causes as GameStateV2['causes'];
-    if (story && value.countryId !== 'valley') return false;
+    if (story && value.countryId !== 'valley' && value.countryId !== 'port' && value.countryId !== 'capital') return false;
     if (paid && (!story || actions[2]?.answerId !== 'defer' || !(phase === 'finished' || (phase === 'presidency' && value.month >= 1))
       || !value.history.some(e => e.id === 'fund-route' && e.turn >= 8 && e.turn <= 12))) return false;
     const expectedChoices = phase === 'campaign' ? value.month : phase === 'election' || phase === 'defeated'
@@ -237,7 +237,7 @@ function isV2Contract(value: Record<string, unknown>): boolean {
     || !isInteger(value.invitation.turn,7,56) || ![...statIds,...groupIds].includes(value.invitation.side as StatId))) return false;
   const scenario = phase === 'campaign' ? (story ? valleyCard(month, (value.causes as GameStateV2['causes'])[0]?.answerId) : campaignScenarios[month])
     : deck ? (agenda ? undefined : deckScenario(value as unknown as GameStateV2)) : phase === 'presidency' ? termCard(month, government) : undefined;
-  if (value.step !== (agenda ? 'agenda' : active ? 'choice' : 'report') || (value.countryId !== 'control' && value.countryId !== 'valley')
+  if (value.step !== (agenda ? 'agenda' : active ? 'choice' : 'report') || (!['control','valley','port','capital'].includes(String(value.countryId)))
     || !isString(value.backgroundId, 1, 80) || !isPledgeId(value.flagshipId)
     || !(value.promises as PromiseRecord[]).some((promise) => promise.id === value.flagshipId)
     || (deck ? agenda && value.activeCardId !== null : value.activeCardId !== (active ? `${phase}-${month + 1}` : null))
